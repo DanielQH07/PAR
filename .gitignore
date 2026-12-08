@@ -1,57 +1,69 @@
+# ---- Python / OS / editors ----
 __pycache__/
 *.py[cod]
 .DS_Store
 .venv/
 /.pytest_cache/
+/.conda-upar*
 .env
 .env.*
 !.env.example
+
+# ---- data, weights, run outputs (large; live on the training machine) ----
 data/*
 !data/.gitkeep
-/.conda-upar*
-/checkpoints/
-/exp_result/
 /weights/
-experiments/results/**/*.pth
-experiments/results/**/*.npy
-experiments/results/smoke_*/
-CLAUDE.md
-.claude/
-/builds/
-/research/
-/server_mirror/
-
-# research artefacts that stay local (logs/metrics are mirrored from the server; checkpoints live there)
 /weights_own/
-/sim/
+/checkpoints/
 /runs/
-ONBOARDING.md
-# internal research log / ops tooling (not part of the shared code)
-/src/sync_from_server.sh
-/src/push_to_drive.sh
-/src/v6_pipeline.sh
-/src/v7_pipeline.sh
-/docs/analysis/
+/exports/
+/builds/
+/sim/
+/logs/
+/exp_result/
+/experiments/
+*.log
+*.pth
+*.pt
+*.npz
+*.zip
+/submission/task1/assets/*
+!/submission/task1/assets/attribute_prior.json
+
 # workspace links used by the scripts (point them at your own data)
 /ann
 /images
 /tokenizer_clip
-/experiments/results/
-/docs/RESEARCH_BRIEF_weaknesses.md
-/.autoresearch_git_backup/
-# internal research workspace (notes, queues, one-off probes) and run outputs
-/autoresearch/
-/logs/
-/docs/METHOD_2027.md
-# everything is documented in README.md only; other notes stay local
-/docs/
+
+# ---- local-only: assistant config, tool state ----
+CLAUDE.md
+ONBOARDING.md
+.claude/
+/.colabsync/
+/.archify/
+
+# ---- local-only: papers, drafts, notes ----
 *.pdf
+refer/
+/paper/
+/WACV_2027/
+/FormattingGuidelines-IJCAI-27*/
+/paper_tools/
+/architecture.html
+/docs/
+/research/
+/autoresearch/
+/server_mirror/
+/local/
+/.autoresearch_git_backup/
 /RUN_RESEARCH.md
 /REPRODUCE_LOCAL.md
 /FEATURE_CACHE.md
-/experiments/README.md
-/exports/
-/tests/test_mgd_loss.py
-/experiments/
+
+# ---- local-only scripts (ops tooling, not part of the shared code) ----
+/src/sync_from_server.sh
+/src/push_to_drive.sh
+/src/v6_pipeline.sh
+/src/v7_pipeline.sh
 /src/dataset/pedes_attr/annotation.md
-/local/
+/tests/test_mgd_loss.py

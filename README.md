@@ -40,8 +40,6 @@ image ──► MetaCLIP ViT-B/16, 288×144 ──► 40 logits ─┐
   longer ranks submissions; the Color-Other / Age-Adult biases, the WiSE α and the member choice were then picked
   from the Codabench leaderboard (3 submissions per day), which risks overfitting the public test set.
 
-All submissions and their scores are listed in `result.md`.
-
 ## Code
 
 ```
