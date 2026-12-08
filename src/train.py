@@ -241,6 +241,46 @@ class QueryHead(torch.nn.Module):
         return (self.norm(o) * self.out_w).sum(-1) + self.out_b  # 1 query broadcasts to all attributes
 
 
+class TapQueryHead(torch.nn.Module):
+    """Sink-aware readout: attribute queries over patch tokens of several blocks, high-norm keys masked."""
+
+    def __init__(self, width, n_taps, sink_k=0.0, classes=40, heads=8, gate=True):
+        super().__init__()
+        self.sink_k = sink_k
+        self.norms = torch.nn.ModuleList(torch.nn.LayerNorm(width) for _ in range(n_taps))
+        self.depth = torch.nn.Parameter(torch.zeros(n_taps, width))
+        self.queries = torch.nn.Parameter(torch.randn(classes, width) * 0.02)
+        self.attn = torch.nn.MultiheadAttention(width, heads, batch_first=True)
+        self.gate = torch.nn.Linear(width, width) if gate else None
+        self.norm = torch.nn.LayerNorm(width)
+        self.out_w = torch.nn.Parameter(torch.zeros(classes, width))
+        self.out_b = torch.nn.Parameter(torch.zeros(classes))
+        self.sink_frac = None  # share of keys masked in the last batch (logged)
+
+    @staticmethod
+    def sinks(tokens, k):
+        n = tokens.detach().float().norm(dim=-1)
+        return n > n.mean(1, keepdim=True) + k * n.std(1, keepdim=True)
+
+    def forward(self, taps):
+        """taps: list of raw patch tokens (B, N, D), one per tapped block (prefix tokens removed)."""
+        keys = torch.cat([norm(t) + d.to(t.dtype) for t, norm, d in zip(taps, self.norms, self.depth)], 1)
+        mask = None
+        if self.sink_k > 0:
+            mask = torch.cat([self.sinks(t, self.sink_k) for t in taps], 1)
+            mask = mask & ~mask.all(1, keepdim=True)  # never mask every key of an image
+            self.sink_frac = float(mask.float().mean())
+        q = self.queries.to(keys.dtype).expand(len(keys), -1, -1)
+        o, _ = self.attn(q, keys, keys, key_padding_mask=mask, need_weights=False)
+        if self.gate is not None:
+            o = o * torch.sigmoid(self.gate(q))
+        return (self.norm(o) * self.out_w).sum(-1) + self.out_b
+
+
+def vision_width(vision):
+    return vision.class_embedding.shape[0] if hasattr(vision, 'class_embedding') else vision.m.num_features
+
+
 BANDS = {'head': (0, 4), 'upper': (3, 10), 'lower': (8, 16)}  # rows of the 16x8 patch grid at 256x128
 
 
@@ -567,14 +607,41 @@ class PARPlus(PARModel):
             self.vision = SiglipVision(size)
             self.head = AttributeHead(head, embed=768)
         grid = (size[0] // 16, size[1] // 16)
-        self.extra = (QueryHead() if extra == 'query' else QueryHead(gate=False) if extra == 'query-nogate'
-                      else QueryHead(queries=1) if extra == 'query1'
+        qw = vision_width(self.vision) if extra in ('query', 'query-nogate', 'query1') else 768
+        self.extra = (QueryHead(width=qw) if extra == 'query' else QueryHead(width=qw, gate=False) if extra == 'query-nogate'
+                      else QueryHead(width=qw, queries=1) if extra == 'query1'
                       else RegionHead(names, grid) if extra == 'region' else None)
         self.softcap = softcap
         self.mixstyle_layers, self.mixstyle_p = (), 0.5
         self.fuse_layers, self.fuse = (), None
         self.attr_from = None
         self.pseudo_word = None
+        self.tap_query, self.tap_layers = None, ()
+
+    def set_tap_query(self, layers, sink_k=0.0):
+        """Sink-aware multi-depth readout: TapQueryHead over the patch tokens of `layers` (1-based blocks; 0 = last)."""
+        assert isinstance(self.vision, (TimmPEVision,)) or hasattr(self.vision, 'class_embedding'), \
+            'tap query: CLIP-style or PE / DINOv3 (timm EVA) backbones only'
+        depth = len(self.vision.layers)
+        self.tap_layers = tuple(sorted({depth if t == 0 else t for t in layers}))
+        assert all(1 <= t <= depth for t in self.tap_layers), (self.tap_layers, depth)
+        self.tap_prefix = getattr(getattr(self.vision, 'm', None), 'num_prefix_tokens', 1)
+        self.tap_query = TapQueryHead(vision_width(self.vision), len(self.tap_layers), sink_k)
+
+    def _block(self, layer, x):
+        kw = {'rope': self.vision._rope} if isinstance(self.vision, TimmPEVision) else {}  # PE / DINOv3: 2D RoPE
+        if self.vision.grad_ckpt and self.training and torch.is_grad_enabled():
+            return torch.utils.checkpoint.checkpoint(layer, x, use_reentrant=False, **kw)
+        return layer(x, **kw)
+
+    def walk(self, pixels):
+        """All blocks, keeping the raw tokens of the tapped ones. Returns (final tokens, [tapped tokens])."""
+        x, taps = self.vision.tokens(pixels, 0), []
+        for i, layer in enumerate(self.vision.layers, 1):
+            x = self._block(layer, x)
+            if i in self.tap_layers:
+                taps.append(x)
+        return x, taps
 
     def set_pseudo_word(self, text):
         """JGEL ablation: an image-conditioned pseudo word scores fixed attribute text embeddings."""
@@ -620,7 +687,12 @@ class PARPlus(PARModel):
     def forward(self, pixels):
         mids = []
         a = None
-        if (self.mixstyle_layers and self.training) or self.fuse_layers or self.attr_from is not None:
+        taps = None
+        if self.tap_query is not None:
+            assert not (self.mixstyle_layers or self.fuse_layers or self.attr_from is not None), \
+                'tap query does not combine with --mixstyle / --fuse / --attr-tokens'
+            x, taps = self.walk(pixels)
+        elif (self.mixstyle_layers and self.training) or self.fuse_layers or self.attr_from is not None:
             x = self.vision.tokens(pixels, 0)
             for i, layer in enumerate(self.vision.layers):
                 if i == self.attr_from:
@@ -642,6 +714,8 @@ class PARPlus(PARModel):
         z = self.head(pooled, self.last_embed)
         if self.extra is not None:
             z = z + self.extra(self.vision.post_layernorm(x[:, 1:]))
+        if taps is not None:
+            z = z + self.tap_query([t[:, self.tap_prefix:] for t in taps])
         if self.fuse is not None:
             z = z + self.fuse(torch.cat(mids, -1))
         if a is not None:
@@ -826,6 +900,11 @@ def main():
     p.add_argument('--head', choices=('linear', 'text'), default='linear')
     p.add_argument('--extra-head', choices=('none', 'query', 'query1', 'query-nogate', 'region'), default='none',
                    help='patch-token head added to the CLS logits (zero-init)')
+    p.add_argument('--tap-query', type=int, nargs='*', default=None,
+                   help='sink-aware multi-depth readout: query head over the patch tokens of these blocks '
+                        '(1-based; 0 = last block), added to the CLS logits (zero-init)')
+    p.add_argument('--sink-k', type=float, default=0.0,
+                   help='with --tap-query: drop keys whose norm > mean + k*std in their image and block; 0 = off')
     p.add_argument('--heldout-every-epoch', action='store_true',
                    help='diagnostic: score the EMA on the held-out domain (prepare.py) after every epoch')
     p.add_argument('--teacher', nargs='+', help="B2: run dir of a frozen teacher (best_ema.pth + metrics.json); '{held}' is "
@@ -1003,6 +1082,9 @@ def main():
     model.mixstyle_layers = tuple(args.mixstyle)
     if args.fuse:
         model.set_fuse(args.fuse)
+    if args.tap_query is not None:
+        model.set_tap_query(args.tap_query or [0], args.sink_k)
+        print(f'tap query: blocks {model.tap_layers}, sink k {args.sink_k}', flush=True)
     weights_file = args.weights if args.weights.is_file() else args.weights / 'pytorch_model.bin'
     state = torch.load(weights_file, map_location='cpu', weights_only=True)  # HF CLIP or our shared.pth
     state = {k: v.float() for k, v in state.items()}
@@ -1049,10 +1131,10 @@ def main():
     bank = lipsum_bank(args.lipsum_text or args.weights).to(device) if args.lipsum else None
     model.vision.requires_grad_(False)
     top = [model.vision.post_layernorm, model.vision.visual_projection, *([model.vision.head] if hasattr(model.vision, 'head') else [])]
-    tuned = list(model.vision.layers[-args.unfreeze:])
+    tuned = list(model.vision.layers[first:])  # --unfreeze 0: no block (layers[-0:] would be all of them)
     if args.freeze_top:  # S2: keep the last blocks at their pretrained weights (surgical fine-tuning)
         tuned = tuned[:-args.freeze_top]
-    blocks = [*tuned, *top]
+    blocks = [*tuned, *top] if args.unfreeze else []  # --unfreeze 0: frozen backbone, heads only (pilot)
     lora_blocks = set(map(id, model.vision.layers)) if args.lora else set()
     backbone_params = [q for b in blocks for n, q in b.named_parameters() if id(b) not in lora_blocks or 'lora_' in n]
     feat_teacher = None
@@ -1065,6 +1147,7 @@ def main():
                                             torch.nn.Linear(1024, 768)).to(device)
         print(f'feature teacher {args.feat_teacher}', flush=True)
     head_params = (list(model.head.parameters()) + (list(model.extra.parameters()) if model.extra else [])
+                   + (list(model.tap_query.parameters()) if model.tap_query is not None else [])
                    + (list(model.fuse.parameters()) if model.fuse is not None else [])
                    + ([model.attr_tokens, model.attr_w, model.attr_b] if args.attr_tokens else [])
                    + (list(model.pseudo_word.parameters()) + [model.pseudo_gate] if model.pseudo_word is not None else [])
@@ -1278,6 +1361,8 @@ def main():
                 break
         row = {'epoch': epoch, 'phase': 'lp' if lp else 'ft', 'train_loss': loss_sum / max(seen_n, 1),
                'train_seconds': time.monotonic() - t0}
+        if model.tap_query is not None and model.tap_query.sink_frac is not None:
+            row['sink_frac'] = model.tap_query.sink_frac  # keys masked in the last batch
         if val_loader is not None:
             probs, truth, doms = predict(ema, val_loader, device)
             metrics = challenge_score(truth, probs, doms)

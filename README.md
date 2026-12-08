@@ -57,7 +57,11 @@ src/
 ├── tweak_zip.py          # re-weight members / add biases on a built zip
 ├── build_submission.sh   # final 3-member layout (build_ensemble.py + tweak_zip.py)
 ├── clip_vit.py           # CLIP vision tower shared by training and the submission
-└── download_weights.py   # pretrained backbones
+├── download_weights.py   # pretrained backbones
+├── sink_probe.py         # research: Stage A of the sink-aware readout (frozen per-layer sink stats + probes)
+├── pilot_sink.sh         # research: Stage A + frozen-backbone pilot of the sink-aware readout (6 cells x 3 folds)
+├── pilot_report.py       # research: pilot table, deltas and 2 x 2 interaction
+└── setup_machine.sh      # fresh CUDA machine: venv, data, weights, tests
 submission/task1/         # run.py (inference, time budget), metadata.yaml, assets/
 ```
 
@@ -126,3 +130,22 @@ bash src/job.sh MYRUN --arch pel --weights weights_own/pe_core_l14 --size 280 14
 python src/lodo_gate.py --expert t2=runs/lodo/T2 --expert pe606=runs/lodo/PE606 --expert new=runs/lodo/MYRUN \
   --baseline "colour=t2+pe606 other=t2+pe606" --candidate "colour=t2+pe606 other=t2+new"
 ```
+
+## Research: sink-aware readout (branch `ttt`)
+
+Design: a query head over the patch tokens of several blocks (`--tap-query`, 1-based blocks, 0 = last), with keys
+whose norm exceeds mean + k·std within their image and block dropped (`--sink-k`). It is added to the linear head
+with a zero-initialised output, so training starts from the 178 model. `--unfreeze 0` trains the heads on a frozen
+backbone.
+
+```bash
+bash src/setup_machine.sh                          # fresh CUDA machine: venv, data, weights, tests
+CELLS=linear SEEDS=605 STAGE_A=0 bash src/pilot_sink.sh pel   # time one cell first (fold_seconds in logs/)
+GPUS="0 1" bash src/pilot_sink.sh pel              # Stage A + frozen-backbone pilot, 6 cells x 2 seeds x 3 folds
+MODE=ft GPUS="0 1" bash src/pilot_sink.sh pel      # the decisive test: same cells under the 178 PE-L recipe
+python src/pilot_report.py sink_pel_ft             # table, paired deltas over seeds, 2 x 2 interaction
+```
+
+The cells are `linear`, `query` (the October head) and a 2 × 2 of depth (last / L/2 + 3L/4 + L) × sink mask
+(off / on). Frozen mode is cheap but only the 2 × 2 contrasts are informative there; the claim (depth + mask beats
+every other cell on Challenge_Avg and mA in every fold, beyond the seed spread) is tested in `MODE=ft`.
