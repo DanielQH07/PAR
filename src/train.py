@@ -27,6 +27,7 @@ import copy
 import csv
 import io
 import json
+import sys
 import math
 import random
 import time
@@ -40,7 +41,9 @@ from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 
 from clip_vit import CLIP_MEAN, CLIP_STD, PARModel
 from evaluate_cached_head import challenge_score
+from class_accounting import annotated_counts, annotated_pos_weight
 import prepare
+import tct
 
 PROMPTS = {  # attribute -> phrase completing "a photo of a person ..."
     'Age-Young': 'who is a child or teenager', 'Age-Adult': 'who is an adult',
@@ -548,6 +551,11 @@ class PARPlus(PARModel):
             self.vision = TimmPEVision(size, 'vit_base_patch16_dinov3', ((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
                                        num_classes=0, global_pool='token')
             self.head = AttributeHead(head, embed=768)
+        elif arch == 'dinov3l':  # DINOv3 ViT-L/16 (LVD-1689M, timm; 24 blocks, width 1024; G3 of the TCT plan)
+            from clip_vit import AttributeHead
+            self.vision = TimmPEVision(size, 'vit_large_patch16_dinov3', ((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
+                                       num_classes=0, global_pool='token')
+            self.head = AttributeHead(head, width=1024, embed=1024)
         elif arch in ('mc2b', 'mc2l'):  # MetaCLIP 2 worldwide B/16 or L/14: CLIP ViT with exact GELU
             from clip_vit import AttributeHead, CLIPVision
             large = arch == 'mc2l'
@@ -785,6 +793,32 @@ def predict(model, loader, device):
     return np.concatenate(probs), np.concatenate(labels), np.array(DOMAINS)[np.concatenate(domains)]
 
 
+def backbone_hash(module):
+    import hashlib
+    h = hashlib.sha256()
+    for k, v in sorted(module.state_dict().items()):
+        h.update(k.encode())
+        h.update(v.detach().float().cpu().numpy().tobytes())
+    return h.hexdigest()
+
+
+def save_probe_val(model, loader, size, device, path):
+    """K4: source-val logits (same layout as prepare's probe.npz + domains) for threshold tuning / kappa choice."""
+    model.eval()
+    logits, labels, domains = [], [], []
+    with torch.inference_mode(), torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == 'cuda'):
+        for x, y, d in loader:
+            z = model(x.to(device, non_blocking=True)).float()
+            if hasattr(model, 'domain_bias'):
+                z = z + model.domain_bias[GENERIC]
+            logits.append(z.cpu().numpy())
+            labels.append(y.numpy())
+            domains.append(d.numpy())
+        cf = model(prepare.content_free(tuple(size)).to(device)).float().cpu().numpy()
+    np.savez(path, logits=np.concatenate(logits), labels=np.concatenate(labels),
+             domains=np.array(DOMAINS)[np.concatenate(domains)], content_free=cf)
+
+
 def wise(model, pretrained_state, finetuned_state, alpha):
     """WiSE-FT: interpolate between pre-trained and fine-tuned weights. A linear head
     has no meaningful pre-trained value, so only the text head is interpolated."""
@@ -864,7 +898,7 @@ def main():
                    help='C1: weight of MSE between logits of two differently augmented views (2x compute)')
     p.add_argument('--mixstyle', type=int, nargs='*', default=(), help='MixStyle after these block indices (1-based), p 0.5')
     p.add_argument('--llrd', type=float, default=1.0, help='layer-wise lr decay per block below the top (1 = off)')
-    p.add_argument('--arch', choices=('b16', 'l14', 'siglip', 'pe', 'pel', 'dinov3', 'mc2b', 'mc2l', 'hrnet', 'h14', 'tipsv2', 'mobileclip2', 'tulip', 'aimv2l', 'dinocnl', 'eva02l', 'siglip2l'), default='b16', help='l14: CLIP ViT-L/14 (teacher experiments)')
+    p.add_argument('--arch', choices=('b16', 'l14', 'siglip', 'pe', 'pel', 'dinov3', 'dinov3l', 'mc2b', 'mc2l', 'hrnet', 'h14', 'tipsv2', 'mobileclip2', 'tulip', 'aimv2l', 'dinocnl', 'eva02l', 'siglip2l'), default='b16', help='l14: CLIP ViT-L/14 (teacher experiments)')
     p.add_argument('--muon', action='store_true', help='Muon for the unfrozen 2-D backbone weights (AdamW for the rest)')
     p.add_argument('--softcap', type=float, default=0.0, help='logit soft-capping c; 0 = off')
     p.add_argument('--unfreeze', type=int, default=4, help='number of last blocks to train')
@@ -903,6 +937,9 @@ def main():
                         "image's source domain), predict with z; use with --pos-power 0")
     p.add_argument('--pw-effective', action='store_true',
                    help='A4: pos_weight from the sampler-weighted, annotation-masked training distribution')
+    p.add_argument('--loss-control', choices=['standard', 'outer', 'clip19', 'asl'], default='standard')
+    p.add_argument('--pw-annotated', action='store_true',
+                   help='Count only available label pairs; do not apply sampler weighting')
     p.add_argument('--smooth-positives-only', action='store_true',
                    help='A2: label smoothing only lowers positive targets (1 -> 1-eps/2); negatives stay 0')
     p.add_argument('--wise-alphas', type=float, nargs='*', default=())
@@ -920,7 +957,62 @@ def main():
     p.add_argument('--drop-fold', type=int, nargs=2, metavar=('I', 'K'),
                    help='k-fold soup expert: leave out training fold I of K (split by image, per domain)')
     p.add_argument('--train-domains', nargs='+', choices=DOMAINS, help='domain expert: train on these only')
+    p.add_argument('--weight-mode', choices=['target', 'hard', 'jia'], default='target',
+                   help='K1: target = PyTorch pos_weight on the smoothed target (legacy); hard = weight w on the whole '
+                        'BCE of positive images (label smoothing then does not move the threshold); jia = standard PAR '
+                        'baseline weights (Li 2015 / Jia 2020): e^(1-r) on positives, e^r on negatives, hard mode, '
+                        'r = positive ratio under --pw-scope (ignores --pos-power)')
+    p.add_argument('--pw-scope', choices=tct.SCOPES, default=None,
+                   help='K2: images counted for pos_weight and the head-bias prior. all = every image (legacy), '
+                        'annotated = only domains annotating the attribute, effective = alias of --pw-effective')
+    p.add_argument('--tct-kappa', type=float, default=None,
+                   help='K3: TCT, tau_j = pi_j^kappa 0.5^(1-kappa), w_j = (1-tau_j)/tau_j; forces --weight-mode hard '
+                        'and --pw-scope annotated, ignores --pos-power')
+    p.add_argument('--tct-target', choices=['mA', 'F1'], default='mA')
+    p.add_argument('--tct-scope', choices=['annotated', 'all', 'effective'], default='annotated',
+                   help='K3/C10 ablation: count the TCT prior over all images instead of annotated ones; effective = '
+                        'annotated and weighted by the domain-balanced sampler (the distribution the loss sees)')
+    p.add_argument('--tct-split', choices=['pos', 'sym'], default='pos',
+                   help='E1: pos = w=(1-tau)/tau on positives (K3); sym = sqrt(w) on positives and 1/sqrt(w) on '
+                        'negatives (same tau_eff, smaller gradient scale on rare attributes)')
+    p.add_argument('--tct-tau-json', type=Path,
+                   help="E2: explicit per-attribute target thresholds {attribute: tau} (e.g. CAPS' tau_eff, see "
+                        "analysis/make_tau_json.py); enables TCT without --tct-kappa. '{held}' = held-out domain")
+    p.add_argument('--tct-f1-json', type=Path, help='K3 F1 target: json {attribute: F*} from a previous source-val run')
+    p.add_argument('--reinit-head', action='store_true', help='K7 cRT: re-initialise the head after --init-from')
     args = p.parse_args()
+    if args.pw_annotated and args.pw_effective:
+        p.error('--pw-annotated and --pw-effective are mutually exclusive')
+    legacy_scope = 'effective' if args.pw_effective else 'annotated' if args.pw_annotated else 'all'
+    if args.pw_scope and (args.pw_effective or args.pw_annotated) and args.pw_scope != legacy_scope:
+        p.error(f'--pw-scope {args.pw_scope} contradicts the legacy flag (= {legacy_scope})')
+    prior_scope = args.pw_scope or 'all'  # legacy runs always used the all-image prior, even with --pw-effective
+    args.pw_scope = args.pw_scope or legacy_scope
+    if args.tct_tau_json is not None:
+        args.tct_tau_json = Path(str(args.tct_tau_json).replace('{held}', args.held_out_domain or ''))
+        if args.tct_kappa is not None:
+            p.error('--tct-tau-json and --tct-kappa are mutually exclusive')
+    tct_on = args.tct_kappa is not None or args.tct_tau_json is not None
+    if tct_on:
+        if args.tct_kappa is not None and not 0 <= args.tct_kappa <= 1:
+            p.error('--tct-kappa must be in [0, 1]')
+        if '--pos-power' in sys.argv:
+            print(f'WARNING: TCT ignores --pos-power {args.pos_power}', flush=True)
+        if args.weight_mode != 'hard' and '--weight-mode' in sys.argv:
+            print('WARNING: --tct-kappa forces --weight-mode hard', flush=True)
+        args.weight_mode, args.pw_scope, prior_scope = 'hard', args.tct_scope, args.tct_scope
+        if args.tct_target == 'F1' and not args.tct_f1_json:
+            p.error('--tct-target F1 needs --tct-f1-json')
+    if args.tct_split != 'pos' and not tct_on:
+        p.error('--tct-split needs --tct-kappa or --tct-tau-json')
+    if args.weight_mode in ('hard', 'jia'):
+        if args.neg_pstar_cap:
+            p.error('--neg-pstar-cap only makes sense with --weight-mode target (in hard mode the negative optimum '
+                    'is t- itself, there is nothing to cap)')
+        if args.loss_control != 'standard':
+            p.error('--weight-mode hard replaces --loss-control; use --loss-control standard')
+    if args.reinit_head and not args.init_from:
+        p.error('--reinit-head needs --init-from')
     args.output_dir.mkdir(parents=True, exist_ok=False)
     random.seed(args.seed)
     np.random.seed(args.seed)
@@ -959,12 +1051,61 @@ def main():
                           for d in range(3)]).astype(np.float32)
     if not args.mask_missing:
         annotated[:] = 1
-    if args.pw_effective:  # A4: neg/pos under the distribution the loss actually sees (sampler weights, masked pairs)
+    tau_target = None
+    neg_weight = np.ones(len(names))
+    if tct_on:  # K3: TCT weights from the annotation-scoped prior (E2: or explicit thresholds)
+        s_pos, s_all = tct.scope_counts(labels, domains, annotated, args.tct_scope, sample_weight)
+        pi = np.clip(s_pos / np.maximum(s_all, 1e-12), 1e-4, 1 - 1e-4)
+        if args.tct_tau_json is not None:
+            tau_map = json.loads(args.tct_tau_json.read_text())
+            tau_target = np.clip(np.asarray([tau_map[n] for n in names], dtype=np.float64), 1e-4, 0.9999)
+        else:
+            f1 = None
+            if args.tct_target == 'F1':
+                f1_map = json.loads(args.tct_f1_json.read_text())
+                f1 = np.asarray([f1_map[n] for n in names])
+            tau_target = tct.tct_tau(pi, args.tct_kappa, args.tct_target, f1)
+        pos_weight, neg_weight = tct.tct_split(tau_target, args.tct_split)
+    elif args.weight_mode == 'jia':  # E4: standard PAR weighted BCE
+        j_pos, j_all = tct.scope_counts(labels, domains, annotated, args.pw_scope, sample_weight)
+        pos_weight, neg_weight = tct.jia_weights(j_pos / np.maximum(j_all, 1e-12))
+    elif args.pw_scope == 'effective':  # A4: neg/pos under the distribution the loss actually sees (sampler weights, masked pairs)
         w = sample_weight[:, None] * annotated[domains]
         eff_pos, eff_all = (w * labels).sum(0), w.sum(0)
         pos_weight = ((eff_all - eff_pos) / np.maximum(eff_pos, 1e-8 + eff_all * 1e-6)) ** args.pos_power
+    elif args.pw_scope == 'annotated':
+        pos_weight = annotated_pos_weight(labels, domains, annotated, args.pos_power)
     else:
         pos_weight = ((len(labels) - positive) / np.maximum(positive, 1)) ** args.pos_power
+    if args.loss_control == 'clip19':
+        pos_weight = np.minimum(pos_weight, 19)
+    observed_pos, observed_neg = annotated_counts(labels, domains, annotated)
+    (args.output_dir / 'class_accounting.json').write_text(json.dumps({
+        'attribute_names': names, 'positive': observed_pos.tolist(), 'negative': observed_neg.tolist(),
+        'pos_weight': pos_weight.tolist(), 'availability': annotated.tolist(),
+        'availability_provenance': 'training-positive heuristic; not a verified annotation schema',
+        'weight_mode': {'effective': 'sampler_annotated', 'annotated': 'annotated', 'all': 'legacy'}[args.pw_scope],
+    }, indent=2) + '\n')
+    # K2: prior of the head-bias init under prior_scope (legacy: all images); `prior` below stays the all-image
+    # prior because prepare.evaluate_heldout uses it for the cc calibration (scoring must not change)
+    i_pos, i_all = tct.scope_counts(labels, domains, annotated, prior_scope, sample_weight)
+    init_prior = np.clip(i_pos / np.maximum(i_all, 1e-12), 1e-4, 1 - 1e-4)
+    if args.focal or args.loss_control != 'standard' or args.crowd_colors or args.logit_adjust:
+        tau_eff = np.full(len(names), np.nan)  # not a pure weighted BCE: no closed form
+    else:
+        tau_eff = tct.tau_eff_for(pos_weight, args.label_smoothing,
+                                  'hard' if args.weight_mode == 'jia' else args.weight_mode, args.neg_pstar_cap,
+                                  args.smooth_positives_only, neg_weight)
+    tct_info = {'weight_mode': args.weight_mode, 'pw_scope': args.pw_scope, 'prior_scope': prior_scope,
+                'tct_kappa': args.tct_kappa, 'tct_target': args.tct_target, 'attribute_names': names,
+                'pos_weight': np.asarray(pos_weight, float).tolist(), 'prior': init_prior.tolist(),
+                'tct_split': args.tct_split, 'tct_tau_json': None if args.tct_tau_json is None else str(args.tct_tau_json),
+                'neg_weight': np.asarray(neg_weight, float).tolist(),
+                'tau_target': None if tau_target is None else tau_target.tolist(),
+                'tau_eff': [None if np.isnan(t) else float(t) for t in tau_eff],
+                'degenerate': [n for n, t in zip(names, tau_eff) if t <= 0]}
+    if tct_info['degenerate']:
+        print(f"WARNING: tau_eff <= 0 (predicts positive everywhere) for {tct_info['degenerate']}", flush=True)
 
     # spawn: workers do not inherit the parent's CPU copies of the CLIP weights (shared server RAM)
     loader_kw = dict(num_workers=args.workers, pin_memory=device.type == 'cuda',
@@ -1011,14 +1152,18 @@ def main():
         assert hasattr(model.vision, 'grad_ckpt'), 'this arch has no gradient checkpointing'
         model.vision.grad_ckpt = True
     prior = np.clip(positive / len(labels), 1e-4, 1 - 1e-4)
-    with torch.no_grad():
-        if args.head == 'text':
-            model.head.text.copy_(text_embeddings(args.weights, args.tokenizer or args.weights, names))
-            # bias so that the zero-shot mean similarity maps to the class prior
-            model.head.bias.copy_(torch.tensor(np.log(prior / (1 - prior)), dtype=torch.float32)
-                                  - model.head.logit_scale.exp() * 0.2)
-        else:
-            model.head.net[1].bias.copy_(torch.tensor(np.log(prior / (1 - prior)) * (1 - args.logit_adjust)))
+    bias_prior = prior if prior_scope == 'all' else init_prior  # K2 (legacy: exactly the old float32 prior)
+
+    def init_head():
+        with torch.no_grad():
+            if args.head == 'text':
+                model.head.text.copy_(text_embeddings(args.weights, args.tokenizer or args.weights, names))
+                # bias so that the zero-shot mean similarity maps to the class prior
+                model.head.bias.copy_(torch.tensor(np.log(bias_prior / (1 - bias_prior)), dtype=torch.float32)
+                                      - model.head.logit_scale.exp() * 0.2)
+            else:
+                model.head.net[1].bias.copy_(torch.tensor(np.log(bias_prior / (1 - bias_prior)) * (1 - args.logit_adjust)))
+    init_head()
     del state
     lora_scale = None
     if args.lora:  # Q2: low-distortion fine-tuning; merged before checkpoints are written
@@ -1029,6 +1174,12 @@ def main():
         model.load_state_dict({k: v.float() for k, v in torch.load(init, map_location='cpu', weights_only=True).items()},
                               strict=False)
         print(f'initialised from {init}', flush=True)
+        if args.reinit_head:  # K7 cRT: fresh classifier on the frozen representation
+            for m in model.head.modules():
+                if m is not model.head and hasattr(m, 'reset_parameters'):
+                    m.reset_parameters()
+            init_head()
+            print('head re-initialised', flush=True)
     if args.attr_tokens:
         text = text_embeddings(args.attr_text, args.tokenizer or args.attr_text, names) if args.attr_text else None
         model.set_attr_tokens(args.attr_tokens, text)
@@ -1049,7 +1200,9 @@ def main():
     bank = lipsum_bank(args.lipsum_text or args.weights).to(device) if args.lipsum else None
     model.vision.requires_grad_(False)
     top = [model.vision.post_layernorm, model.vision.visual_projection, *([model.vision.head] if hasattr(model.vision, 'head') else [])]
-    tuned = list(model.vision.layers[-args.unfreeze:])
+    tuned = list(model.vision.layers[-args.unfreeze:]) if args.unfreeze else []  # K7: 0 = frozen (was: all blocks)
+    if not args.unfreeze:
+        top = []
     if args.freeze_top:  # S2: keep the last blocks at their pretrained weights (surgical fine-tuning)
         tuned = tuned[:-args.freeze_top]
     blocks = [*tuned, *top]
@@ -1112,6 +1265,7 @@ def main():
         name, mult = item.split('=')
         pos_weight[names.index(name)] *= float(mult)
     pos_weight_t = torch.tensor(pos_weight, dtype=torch.float32, device=device)
+    neg_weight_t = torch.tensor(neg_weight, dtype=torch.float32, device=device)
     annotated_t = torch.tensor(annotated, device=device)
     teachers = []  # B2/K1: frozen teachers see the same augmented batch (resized to their input size); logits averaged
     for tpath in args.teacher or []:
@@ -1139,6 +1293,13 @@ def main():
     history, best, best_epoch = [], -1.0, 0
     ema_bias_snapshot = None
     started = time.monotonic()
+    frozen_hash = None
+    if not args.unfreeze:  # K7: verify the backbone really is frozen
+        n_train = sum(q.numel() for q in backbone_params)
+        assert n_train == 0, f'--unfreeze 0 but {n_train} backbone parameters are in the optimizer'
+        frozen_hash = backbone_hash(model.vision)
+        print(f'backbone frozen: 0 trainable backbone params, head params '
+              f'{sum(q.numel() for q in head_params)}, hash {frozen_hash[:12]}', flush=True)
     for epoch in range(1, args.lp_epochs + args.epochs + 1):
         lp = epoch <= args.lp_epochs
         for q in backbone_params:
@@ -1183,8 +1344,21 @@ def main():
                 pstar = pos_weight_t * old_t / (pos_weight_t * old_t + 1 - old_t)
                 neg_t = torch.where(pstar > c, c / (pos_weight_t * (1 - c) + c), torch.full_like(pstar, old_t))
                 target = torch.where(y > 0.5, target, neg_t.expand_as(y))
-            loss = torch.nn.functional.binary_cross_entropy_with_logits(
-                logits, target, pos_weight=pos_weight_t, reduction='none')
+            if args.weight_mode in ('hard', 'jia'):  # K1: weight on the hard label, smoothing does not move tau_eff
+                loss = torch.nn.functional.binary_cross_entropy_with_logits(logits, target, reduction='none')
+                loss = loss * torch.where(y > 0.5, pos_weight_t, neg_weight_t)
+            else:
+                loss = torch.nn.functional.binary_cross_entropy_with_logits(
+                    logits, target, pos_weight=pos_weight_t, reduction='none')
+            if args.loss_control == 'outer':
+                loss = torch.nn.functional.binary_cross_entropy_with_logits(logits, target, reduction='none')
+                loss = loss * torch.where(y > 0.5, pos_weight_t, 1.0)
+            elif args.loss_control == 'asl':
+                prob = logits.float().sigmoid()
+                neg = (1 - prob + 0.05).clamp(max=1)
+                # Hard targets, gamma_pos=1, gamma_neg=4, detached focusing factor.
+                pt = torch.where(y > 0.5, prob, neg)
+                loss = -pt.clamp_min(1e-8).log() * (1 - pt.detach()).pow(4 - 3 * y)
             if args.focal:  # G8: focal modulation (1 - p_t)^gamma on top of pos_weight (hard, e.g. occluded, examples)
                 p_t = torch.where(y > 0.5, torch.sigmoid(logits), torch.sigmoid(-logits))
                 loss = loss * (1 - p_t).detach().pow(args.focal)
@@ -1288,10 +1462,14 @@ def main():
         if args.domain_tags:
             ema_bias_snapshot = ema.domain_bias.detach().cpu().tolist()
         if args.heldout_every_epoch:  # diagnostic only; selection still uses source validation
-            h = prepare.evaluate_heldout(ema, size, held, prior, device, args.workers)
+            h = prepare.evaluate_heldout(ema, size, held, prior, device, args.workers,
+                                         val_csv=str(args.val_csv), train_csv=str(args.train_csv), image_root=str(args.image_root))
             row.update(heldout_cc=h['cc']['Challenge_Avg'], heldout_raw=h['raw']['Challenge_Avg'])
         history.append(row)
         print(json.dumps(row), flush=True)
+    if frozen_hash is not None:
+        assert backbone_hash(model.vision) == frozen_hash, 'backbone weights changed under --unfreeze 0'
+        print('backbone hash unchanged after training', flush=True)
     if val_loader is None or best_epoch == 0:  # no selection split: keep the final EMA
         torch.save(export(ema.state_dict(), lora_scale), args.output_dir / 'best_ema.pth')
         best_epoch = history[-1]['epoch']
@@ -1299,7 +1477,7 @@ def main():
     result = {**{k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()},
               'train_images': len(train_rows), 'best_epoch': best_epoch, 'source_val_best': best,
               'pos_weight_max': float(pos_weight.max()), 'annotated': annotated.tolist(),
-              'total_seconds': time.monotonic() - started, 'history': history}
+              'total_seconds': time.monotonic() - started, 'history': history, 'tct': tct_info}
     finetuned = torch.load(args.output_dir / 'best_ema.pth', map_location='cpu', weights_only=True)  # cpu: H/14 OOMs with a 2nd GPU copy
     if hasattr(ema, 'domain_bias'):
         ema.domain_bias.data.zero_()  # already folded into the head bias by export()
@@ -1308,9 +1486,20 @@ def main():
         merge_lora(ema)  # the saved best checkpoint holds merged weights
     missing = ema.load_state_dict(finetuned, strict=False).missing_keys
     assert not [k for k in missing if k.startswith('vision.')], missing[:5]
+    if val_loader is not None:
+        probs, truth, doms = predict(ema, val_loader, device)
+        np.savez_compressed(args.output_dir / 'validation_predictions.npz',
+                            probabilities=probs, labels=truth, domains=np.asarray(doms),
+                            paths=np.asarray([r[0] for r in val_rows]))
+        result['validation'] = challenge_score(truth, probs, doms)
+        save_probe_val(ema, val_loader, size, device, args.output_dir / 'probe_val.npz')  # K4
     if held:
+        t_eval = time.monotonic()
         result['prepare'] = prepare.evaluate_heldout(ema, size, held, prior, device, args.workers,
-                                                     save=args.output_dir / 'probe.npz')
+                                                     save=args.output_dir / 'probe.npz', val_csv=str(args.val_csv), train_csv=str(args.train_csv), image_root=str(args.image_root))
+        result['heldout_eval_seconds'] = time.monotonic() - t_eval
+    if device.type == 'cuda':
+        result['peak_vram_gb'] = torch.cuda.max_memory_allocated() / 2 ** 30
     if held_loader is not None and args.wise_alphas:
         result['heldout'] = {}
         for alpha in args.wise_alphas:

@@ -67,10 +67,11 @@ def read_rows(path):
 
 
 class Images(Dataset):
-    def __init__(self, rows, root, size, train=False, aug='flip'):
+    def __init__(self, rows, root, size, train=False, aug='flip', *, domain_index=None):
         self.paths = np.array([r[0] for r in rows])  # compact: avoids per-worker list copies
         self.labels = np.asarray([r[1:] for r in rows], dtype=np.float32)
         self.root, self.size, self.train, self.aug = Path(root), size, train, aug
+        self.domain_index = domain_index
         self.mean = torch.tensor(CLIP_MEAN).view(3, 1, 1)
         self.std = torch.tensor(CLIP_STD).view(3, 1, 1)
         self.pad = tuple(round(c * 255) for c in CLIP_MEAN)
@@ -111,7 +112,8 @@ class Images(Dataset):
             eh, ew = random.randint(h // 8, h // 3), random.randint(w // 8, w // 3)
             y0, x0 = random.randint(0, h - eh), random.randint(0, w - ew)
             x[:, y0:y0 + eh, x0:x0 + ew] = torch.randn(3, eh, ew)
-        return x, self.labels[index], domain_of(path)
+        domain = domain_of(path) if self.domain_index is None else self.domain_index
+        return x, self.labels[index], domain
 
 
 DOMAINS = ('Market1501', 'PA100k', 'PETA')

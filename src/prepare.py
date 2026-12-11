@@ -26,13 +26,16 @@ CC_LAMBDA = 0.1
 
 
 @torch.inference_mode()
-def evaluate_heldout(model, size, held, prior, device, workers=4, save=None):
+def evaluate_heldout(model, size, held, prior, device, workers=4, save=None,
+                     val_csv=VAL_CSV, train_csv=TRAIN_CSV, image_root=IMAGE_ROOT):
     """model: nn.Module mapping CLIP-normalised images (B, 3, H, W) to 40 logits.
-    prior: training-fold positive rate per attribute (used by the calibration)."""
+    prior: training-fold positive rate per attribute (used by the calibration).
+    val_csv/train_csv/image_root only choose the files (e.g. the official UPAR LOO split from
+    src/make_upar_loo.py); the scoring itself is unchanged."""
     assert held in DOMAINS
-    _, rows = read_rows(VAL_CSV)
+    _, rows = read_rows(val_csv)
     rows = [r for r in rows if r[0].startswith(held + '/')]
-    loader = DataLoader(Images(rows, IMAGE_ROOT, tuple(size)), batch_size=256, num_workers=workers,
+    loader = DataLoader(Images(rows, image_root, tuple(size)), batch_size=256, num_workers=workers,
                         multiprocessing_context='spawn' if workers else None)
     model.eval()
     logits, labels = [], []
@@ -48,7 +51,7 @@ def evaluate_heldout(model, size, held, prior, device, workers=4, save=None):
     prior = np.clip(np.asarray(prior, dtype=np.float64), 1e-4, 1 - 1e-4)
     correction = CC_LAMBDA * (cf - np.log(prior / (1 - prior)))
     domains = [held] * len(labels)
-    _, train_rows = read_rows(TRAIN_CSV)
+    _, train_rows = read_rows(train_csv)
     source_pos = np.asarray([r[1:] for r in train_rows if not r[0].startswith(held + '/')], dtype=np.float64).sum(0)
     keep = np.flatnonzero(source_pos >= MIN_SOURCE_POSITIVES)
     out = {}
