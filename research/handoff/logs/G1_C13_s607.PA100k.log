@@ -1,0 +1,25 @@
+device cuda
+ft-samples 180000 -> 10 fine-tuning epochs of 18668 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.5213355714922508, "train_seconds": 19.206459962995723, "mA": 0.6626468481011841, "Inst_F1": 0.7960804357306059, "Challenge_Avg": 0.7232608507375644}
+{"epoch": 2, "phase": "ft", "train_loss": 0.4135632662429023, "train_seconds": 29.482921582995914, "mA": 0.6997177444821678, "Inst_F1": 0.8216097688798571, "Challenge_Avg": 0.7557563125684962}
+{"epoch": 3, "phase": "ft", "train_loss": 0.35471675465606745, "train_seconds": 32.0977703880053, "mA": 0.7459628070234986, "Inst_F1": 0.850176428285863, "Challenge_Avg": 0.7946323749002411}
+{"epoch": 4, "phase": "ft", "train_loss": 0.32898486940721466, "train_seconds": 31.11505572393071, "mA": 0.7834964974167214, "Inst_F1": 0.8732931979141109, "Challenge_Avg": 0.8259463640100458}
+{"epoch": 5, "phase": "ft", "train_loss": 0.3115953836858887, "train_seconds": 30.578980135032907, "mA": 0.8073967435223957, "Inst_F1": 0.888252250246427, "Challenge_Avg": 0.845887233360809}
+{"epoch": 6, "phase": "ft", "train_loss": 0.3011836091062867, "train_seconds": 31.619350041961297, "mA": 0.8225498127507597, "Inst_F1": 0.8967797597629253, "Challenge_Avg": 0.8580599285673927}
+{"epoch": 7, "phase": "ft", "train_loss": 0.29317580598736137, "train_seconds": 31.27807151398156, "mA": 0.8300340725912008, "Inst_F1": 0.9012234755770514, "Challenge_Avg": 0.8641649976434445}
+{"epoch": 8, "phase": "ft", "train_loss": 0.2880740186193145, "train_seconds": 30.593713339068927, "mA": 0.8345242642030811, "Inst_F1": 0.9033706421254456, "Challenge_Avg": 0.8675829416221013}
+{"epoch": 9, "phase": "ft", "train_loss": 0.284552214993644, "train_seconds": 30.64925647189375, "mA": 0.8362280694692632, "Inst_F1": 0.9045610226531817, "Challenge_Avg": 0.8690514000133509}
+{"epoch": 10, "phase": "ft", "train_loss": 0.28218850954291747, "train_seconds": 31.235971081070602, "mA": 0.8370579541554388, "Inst_F1": 0.9049838255751459, "Challenge_Avg": 0.8696906589402804}
+{"epoch": 11, "phase": "ft", "train_loss": 0.2815831779819174, "train_seconds": 31.534271945944056, "mA": 0.8371641403934311, "Inst_F1": 0.9052261198361726, "Challenge_Avg": 0.869858096900007}
+---
+fold:             PA100k
+heldout_cc:       0.802088
+heldout_raw:      0.803936
+heldout_robust:   0.806034   (attributes with <20 source positives dropped: 1)
+mA_cc:            0.773759
+inst_f1_cc:       0.832571
+inst_prec_cc:     0.820715
+inst_rec_cc:      0.844775
+pred_pos_img:     6.799
+true_pos_img:     6.567
+fold_seconds:     501

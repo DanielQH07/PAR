@@ -1,0 +1,17 @@
+device cuda
+ft-samples 180000 -> 2 fine-tuning epochs of 89001 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.5976041273033018, "train_seconds": 134.30681730795186, "mA": 0.8054888391619395, "Inst_F1": 0.7559374349623788, "Challenge_Avg": 0.7799014954990189}
+{"epoch": 2, "phase": "ft", "train_loss": 0.4415679379761648, "train_seconds": 137.13563012995292, "mA": 0.8819873176548098, "Inst_F1": 0.8426233940004981, "Challenge_Avg": 0.8617692273783011}
+{"epoch": 3, "phase": "ft", "train_loss": 0.3794650332533198, "train_seconds": 132.87443925300613, "mA": 0.887591180813478, "Inst_F1": 0.8660433596776906, "Challenge_Avg": 0.8764989762575122}
+---
+fold:             PETA
+heldout_cc:       0.800593
+heldout_raw:      0.800219
+heldout_robust:   0.800593   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.809248
+inst_f1_cc:       0.792121
+inst_prec_cc:     0.760195
+inst_rec_cc:      0.826846
+pred_pos_img:     7.193
+true_pos_img:     6.556
+fold_seconds:     503

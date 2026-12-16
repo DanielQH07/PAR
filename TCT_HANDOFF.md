@@ -1,7 +1,27 @@
-# TCT — bàn giao sang server mới (nhánh `Dang/tct`)
+# Bàn giao TCT · 16/12/2026
 
 Mục tiêu: chạy treo các thí nghiệm còn thiếu của TCT (Target-Calibrated Thresholds) trên server bị giới hạn
 **CPU < 30 %, VRAM < 20 GB, SSD < 30 GB**. Toàn bộ job đã sinh sẵn trong `research/jobs_next.txt`.
+
+## Trạng thái và thứ tự tiếp tục
+
+- Queue gốc 140/140 và bổ sung D1 24/24 đã hoàn tất. Log, điểm D1, metrics từng lượt và job bổ sung nằm trong `research/handoff/`. Các báo cáo có bảng số và liên kết tới CSV phân tích. [Báo cáo D1](docs/BAO_CAO_TCT_2026-12-15.md)
+- Audit post-hoc toàn bộ chưa có CSV. Máy cũ chờ CPU hạ tải và từng bị OOM. C16/C17 chưa triển khai và chưa train. cRT, E8 và E9 còn mở. [Kế hoạch tiếp tục](docs/PLAN_TCT_2026-12-16.md)
+- Chạy liên tục khi đủ tài nguyên, với VRAM tổng ≤20 GB, CPU toàn máy <30% và SSD dự án <30 GB. Nếu dùng queue, đặt `WIN_START=always`. Giữ metrics, probe và log khi dọn checkpoint.
+
+## Khôi phục dữ liệu audit
+
+Chuyển `/home/quanlm46/PAR-tct-probes-2026-12-16.tar` từ server cũ. File Git chỉ chứa code và kết quả dạng văn bản. Trong checkout mới với `runs/lodo` là thư mục cục bộ, giải nén từ gốc repo rồi chép metrics để queue nhận diện job đã xong.
+
+```bash
+tar -xf /path/to/PAR-tct-probes-2026-12-16.tar
+mkdir -p runs/lodo
+cp -a research/handoff/lodo/. runs/lodo/
+```
+
+Sau setup môi trường và `ann/train/gt.csv`, chạy audit G1 khi host đủ CPU. Script đợi CPU ở máy cũ được lưu tại `research/handoff/posthoc-resource-gate.py`. Có thể chạy trực tiếp từ gốc repo. Script viết `analysis/posthoc_all.csv` và tự dò config G1 từ probe đã chuyển. L1 cần prior và split riêng như kế hoạch.
+
+Các mục dưới đây ghi lại cách setup và quy trình queue gốc.
 
 ## 1. Đã có gì trong nhánh này
 
@@ -22,7 +42,7 @@ Tương thích ngược: khi không bật flag mới, loss và scoring giữ ngu
 ## 2. Setup trên server mới (≈ 10–12 GB SSD)
 
 ```bash
-git clone https://github.com/DanielQH07/PAR.git && cd PAR && git checkout Dang/tct
+git clone https://github.com/DanielQH07/PAR.git && cd PAR && git checkout Dang/tct-handoff-2026-12-16
 python -m venv .venv && . .venv/bin/activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130   # ~5 GB
 pip install -r requirements-research.txt

@@ -906,6 +906,7 @@ def main():
     p.add_argument('--lp-epochs', type=int, default=1)
     p.add_argument('--batch-size', type=int, default=64)
     p.add_argument('--eval-batch-size', type=int, default=256, help='val/held-out batch (lower for H/14: 256 OOMs on 16 GB)')
+    p.add_argument('--cuda-allocator-gb', type=float, help='cap PyTorch CUDA allocator in decimal GB and require CUDA')
     p.add_argument('--workers', type=int, default=4)
     p.add_argument('--backbone-lr', type=float, default=2e-5)
     p.add_argument('--head-lr', type=float, default=1e-3)
@@ -1020,6 +1021,12 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = True
     device = torch.device('cuda' if torch.cuda.is_available()
                           else 'mps' if torch.backends.mps.is_available() else 'cpu')
+    if args.cuda_allocator_gb is not None:
+        if device.type != 'cuda' or not math.isfinite(args.cuda_allocator_gb) or args.cuda_allocator_gb <= 0:
+            p.error('--cuda-allocator-gb requires CUDA and a positive finite limit')
+        cuda_index = torch.cuda.current_device()
+        total_bytes = torch.cuda.get_device_properties(cuda_index).total_memory
+        torch.cuda.set_per_process_memory_fraction(min(1.0, args.cuda_allocator_gb * 10**9 / total_bytes), cuda_index)
     print(f'device {device}', flush=True)
 
     names, train_rows = read_rows(args.train_csv)
@@ -1463,7 +1470,8 @@ def main():
             ema_bias_snapshot = ema.domain_bias.detach().cpu().tolist()
         if args.heldout_every_epoch:  # diagnostic only; selection still uses source validation
             h = prepare.evaluate_heldout(ema, size, held, prior, device, args.workers,
-                                         val_csv=str(args.val_csv), train_csv=str(args.train_csv), image_root=str(args.image_root))
+                                         val_csv=str(args.val_csv), train_csv=str(args.train_csv),
+                                         image_root=str(args.image_root), batch_size=args.eval_batch_size)
             row.update(heldout_cc=h['cc']['Challenge_Avg'], heldout_raw=h['raw']['Challenge_Avg'])
         history.append(row)
         print(json.dumps(row), flush=True)
@@ -1496,10 +1504,13 @@ def main():
     if held:
         t_eval = time.monotonic()
         result['prepare'] = prepare.evaluate_heldout(ema, size, held, prior, device, args.workers,
-                                                     save=args.output_dir / 'probe.npz', val_csv=str(args.val_csv), train_csv=str(args.train_csv), image_root=str(args.image_root))
+                                                     save=args.output_dir / 'probe.npz', val_csv=str(args.val_csv),
+                                                     train_csv=str(args.train_csv), image_root=str(args.image_root),
+                                                     batch_size=args.eval_batch_size)
         result['heldout_eval_seconds'] = time.monotonic() - t_eval
     if device.type == 'cuda':
         result['peak_vram_gb'] = torch.cuda.max_memory_allocated() / 2 ** 30
+        result['peak_cuda_reserved_bytes'] = torch.cuda.max_memory_reserved()
     if held_loader is not None and args.wise_alphas:
         result['heldout'] = {}
         for alpha in args.wise_alphas:

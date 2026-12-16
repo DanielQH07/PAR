@@ -1,0 +1,17 @@
+device cuda
+ft-samples 180000 -> 2 fine-tuning epochs of 87669 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.4502589317505337, "train_seconds": 64.07233839097898, "mA": 0.7507013090431005, "Inst_F1": 0.7770983148845834, "Challenge_Avg": 0.763623372355648}
+{"epoch": 2, "phase": "ft", "train_loss": 0.35066369341358467, "train_seconds": 132.73510151100345, "mA": 0.85755443244852, "Inst_F1": 0.8559534689878847, "Challenge_Avg": 0.8567489623801554}
+{"epoch": 3, "phase": "ft", "train_loss": 0.3121291351762455, "train_seconds": 133.00467550300527, "mA": 0.8825580885933644, "Inst_F1": 0.8794189284448987, "Challenge_Avg": 0.8809848348069194}
+---
+fold:             Market1501
+heldout_cc:       0.846948
+heldout_raw:      0.848337
+heldout_robust:   0.846948   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.825921
+inst_f1_cc:       0.869073
+inst_prec_cc:     0.865698
+inst_rec_cc:      0.872475
+pred_pos_img:     7.937
+true_pos_img:     7.744
+fold_seconds:     366

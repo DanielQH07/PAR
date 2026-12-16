@@ -1,0 +1,24 @@
+device cuda
+WARNING: tau_eff <= 0 (predicts positive everywhere) for ['LowerBody-Color-Orange']
+ft-samples 180000 -> 8 fine-tuning epochs of 21592 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.7700247702683468, "train_seconds": 20.474885919946246, "mA": 0.7515069369735117, "Inst_F1": 0.7062263313601376, "Challenge_Avg": 0.7268129999516059}
+{"epoch": 2, "phase": "ft", "train_loss": 0.6553332239654722, "train_seconds": 33.01829416095279, "mA": 0.7968993195249015, "Inst_F1": 0.7302525473411272, "Challenge_Avg": 0.7606799254343461}
+{"epoch": 3, "phase": "ft", "train_loss": 0.6032264982557438, "train_seconds": 33.19687215401791, "mA": 0.835465067374096, "Inst_F1": 0.7627098355500058, "Challenge_Avg": 0.7961735194763311}
+{"epoch": 4, "phase": "ft", "train_loss": 0.5814476050325954, "train_seconds": 33.077995548956096, "mA": 0.861077393398079, "Inst_F1": 0.7954343505825363, "Challenge_Avg": 0.825918705367514}
+{"epoch": 5, "phase": "ft", "train_loss": 0.5676831323598188, "train_seconds": 33.02054447901901, "mA": 0.8755988738927784, "Inst_F1": 0.820304777966486, "Challenge_Avg": 0.846236176937519}
+{"epoch": 6, "phase": "ft", "train_loss": 0.5590978303719699, "train_seconds": 32.96588399296161, "mA": 0.8824005671366346, "Inst_F1": 0.8333855727236681, "Challenge_Avg": 0.8565154338600487}
+{"epoch": 7, "phase": "ft", "train_loss": 0.5534281230114334, "train_seconds": 33.02231460402254, "mA": 0.8872630270478281, "Inst_F1": 0.839185379566835, "Challenge_Avg": 0.8618402935733602}
+{"epoch": 8, "phase": "ft", "train_loss": 0.5508829081093876, "train_seconds": 33.095797362038866, "mA": 0.8864061760275792, "Inst_F1": 0.8413219155101174, "Challenge_Avg": 0.8625391016526399}
+{"epoch": 9, "phase": "ft", "train_loss": 0.5489924047750252, "train_seconds": 32.952469226089306, "mA": 0.8895701334000958, "Inst_F1": 0.8409567842599501, "Challenge_Avg": 0.8637147226371682}
+---
+fold:             PA100k
+heldout_cc:       0.792214
+heldout_raw:      0.767330
+heldout_robust:   0.825671   (attributes with <20 source positives dropped: 1)
+mA_cc:            0.819521
+inst_f1_cc:       0.766669
+inst_prec_cc:     0.690877
+inst_rec_cc:      0.861140
+pred_pos_img:     8.253
+true_pos_img:     6.567
+fold_seconds:     329

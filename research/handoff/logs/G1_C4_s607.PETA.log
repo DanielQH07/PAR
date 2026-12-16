@@ -1,0 +1,18 @@
+device cuda
+WARNING: tau_eff <= 0 (predicts positive everywhere) for ['Age-Old', 'Hair-Length-Bald', 'UpperBody-Color-Orange', 'UpperBody-Color-Purple', 'LowerBody-Color-Green', 'LowerBody-Color-Orange', 'LowerBody-Color-Pink', 'LowerBody-Color-Purple', 'LowerBody-Color-Red', 'LowerBody-Color-Yellow', 'Accessory-Glasses-Sun']
+ft-samples 180000 -> 2 fine-tuning epochs of 89001 images
+{"epoch": 1, "phase": "lp", "train_loss": 1.168237342680101, "train_seconds": 67.97536155406851, "mA": 0.7375685821470406, "Inst_F1": 0.45196981044484563, "Challenge_Avg": 0.5583188721062415}
+{"epoch": 2, "phase": "ft", "train_loss": 1.0459896610795165, "train_seconds": 134.95198304695077, "mA": 0.7897378398066717, "Inst_F1": 0.5090969898307874, "Challenge_Avg": 0.6171312545103705}
+{"epoch": 3, "phase": "ft", "train_loss": 1.0050711181095178, "train_seconds": 134.88893558294512, "mA": 0.8009379861808541, "Inst_F1": 0.5289794250180331, "Challenge_Avg": 0.635173601813066}
+---
+fold:             PETA
+heldout_cc:       0.610614
+heldout_raw:      0.535756
+heldout_robust:   0.610614   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.766569
+inst_f1_cc:       0.507387
+inst_prec_cc:     0.363130
+inst_rec_cc:      0.841802
+pred_pos_img:     15.193
+true_pos_img:     6.556
+fold_seconds:     395

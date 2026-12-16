@@ -1,0 +1,16 @@
+device cuda
+ft-samples 12800 -> 1 fine-tuning epochs of 89001 images
+exact: 200 fine-tuning steps over 1 epochs
+{"epoch": 1, "phase": "ft", "train_loss": 0.6906081482768058, "train_seconds": 18.362818581052125, "mA": 0.504066239612407, "Inst_F1": 0.5806810237446032, "Challenge_Avg": 0.5391393064377226}
+---
+fold:             PETA
+heldout_cc:       0.537797
+heldout_raw:      0.535532
+heldout_robust:   0.537797   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.504702
+inst_f1_cc:       0.575536
+inst_prec_cc:     0.727336
+inst_rec_cc:      0.476158
+pred_pos_img:     4.250
+true_pos_img:     6.556
+fold_seconds:     41

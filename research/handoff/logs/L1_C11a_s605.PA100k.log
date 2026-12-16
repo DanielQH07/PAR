@@ -1,0 +1,23 @@
+device cuda
+ft-samples 180000 -> 8 fine-tuning epochs of 21592 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.299682361701122, "train_seconds": 20.190624171984382, "mA": 0.7225209832148947, "Inst_F1": 0.7859301419186404, "Challenge_Avg": 0.7528920464429159}
+{"epoch": 2, "phase": "ft", "train_loss": 0.22848876979124652, "train_seconds": 26.03013719804585, "mA": 0.7617077381804028, "Inst_F1": 0.8157794850454622, "Challenge_Avg": 0.7878119044641304}
+{"epoch": 3, "phase": "ft", "train_loss": 0.1900080244336001, "train_seconds": 21.802117601968348, "mA": 0.8079940794849128, "Inst_F1": 0.8481156706020558, "Challenge_Avg": 0.8275652279986139}
+{"epoch": 4, "phase": "ft", "train_loss": 0.17402356491598248, "train_seconds": 33.19804245105479, "mA": 0.8372040016947839, "Inst_F1": 0.8720530078308932, "Challenge_Avg": 0.8542716515101139}
+{"epoch": 5, "phase": "ft", "train_loss": 0.1638040959127579, "train_seconds": 32.9997819790151, "mA": 0.8506529895431577, "Inst_F1": 0.8884082739101382, "Challenge_Avg": 0.8691105725359651}
+{"epoch": 6, "phase": "ft", "train_loss": 0.1570772019709607, "train_seconds": 33.00790932797827, "mA": 0.857873185040308, "Inst_F1": 0.896133796331346, "Challenge_Avg": 0.8765656165240232}
+{"epoch": 7, "phase": "ft", "train_loss": 0.15283730776444387, "train_seconds": 33.038029420073144, "mA": 0.8610383111826767, "Inst_F1": 0.9008077820078962, "Challenge_Avg": 0.8804491680554183}
+{"epoch": 8, "phase": "ft", "train_loss": 0.15093319608832678, "train_seconds": 33.28371268801857, "mA": 0.8633351157933169, "Inst_F1": 0.9018120854443898, "Challenge_Avg": 0.8820921449233523}
+{"epoch": 9, "phase": "ft", "train_loss": 0.14970679634225828, "train_seconds": 33.051513127051294, "mA": 0.8623509741239488, "Inst_F1": 0.9023946263732872, "Challenge_Avg": 0.8818480151407524}
+---
+fold:             PA100k
+heldout_cc:       0.811382
+heldout_raw:      0.812731
+heldout_robust:   0.815500   (attributes with <20 source positives dropped: 1)
+mA_cc:            0.793357
+inst_f1_cc:       0.830246
+inst_prec_cc:     0.808084
+inst_rec_cc:      0.853658
+pred_pos_img:     6.998
+true_pos_img:     6.567
+fold_seconds:     309

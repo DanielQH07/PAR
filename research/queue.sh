@@ -13,6 +13,9 @@
 #     THREADS=2                 OMP/MKL threads per process (default 2)
 #     EXTRA_ARGS="--workers 3"  appended to every train.py call (applied last, so it overrides the job line)
 #     MIN_FREE_GB=3             stop before a job if the disk holding runs/ has less free space
+#     MIN_HOST_FREE_BYTES       interrupt a fold when the host filesystem reaches this reserve
+#     HOST_RESUME_FREE_BYTES    wait for this much host space before starting a fold
+#     MAX_JOB_VRAM_MIB=17000    stop the queue if the training process reaches this NVML reading
 cd "$(dirname "$0")/.."
 JOBS=${1:?job file}
 GPU=${GPU:-0}
@@ -23,7 +26,10 @@ STALL_S=${STALL_S:-720}
 FOLD_TIMEOUT_S=${FOLD_TIMEOUT_S:-5400}
 THREADS=${THREADS:-2}
 MIN_FREE_GB=${MIN_FREE_GB:-3}
+MIN_HOST_FREE_BYTES=${MIN_HOST_FREE_BYTES:-}
+HOST_RESUME_FREE_BYTES=${HOST_RESUME_FREE_BYTES:-$MIN_HOST_FREE_BYTES}
 EXTRA_ARGS=${EXTRA_ARGS:-}
+MAX_JOB_VRAM_MIB=${MAX_JOB_VRAM_MIB:-}
 PIN=""; [ -n "$CPU_SET" ] && PIN="taskset -c $CPU_SET"
 export OMP_NUM_THREADS=$THREADS MKL_NUM_THREADS=$THREADS
 mkdir -p logs/tct research/claims runs/lodo
@@ -33,6 +39,25 @@ epoch_at() { date -d "$(date +%F) $1" +%s; }
 
 always_on() { [ "$WIN_START" = always ] || [ "$WIN_START" = "$WIN_END" ]; }
 past_window_end() { ! always_on && [ $(date +%s) -ge $(epoch_at $WIN_END) ]; }
+
+host_storage_ok() {
+  local reserve=$1
+  [ -z "$reserve" ] && return 0
+  HOST_AVAILABLE=$(df -B1 --output=avail . | tail -1 | tr -dc 0-9)
+  [ -n "$HOST_AVAILABLE" ] && [ "$HOST_AVAILABLE" -ge "$reserve" ]
+}
+
+job_vram_mib() {
+  local readings
+  readings=$(nvidia-smi -i "$GPU" --query-compute-apps=pid,used_gpu_memory --format=csv,noheader,nounits) || return 1
+  awk -F ',' -v target="$1" '
+    $1 == target {
+      if ($2 !~ /^[[:space:]]*[0-9]+[[:space:]]*$/) exit 1
+      used += $2
+    }
+    END { print used + 0 }
+  ' <<< "$readings"
+}
 
 wait_for_window() {  # $1 = minutes the job needs
   while true; do
@@ -48,6 +73,8 @@ wait_for_window() {  # $1 = minutes the job needs
 
 run_job() {  # tag fold keep args
   local tag=$1 fold=$2 keep=$3 args=$4 out=runs/lodo/$1/$2 log=logs/tct/$1.$2.log
+  local interval=20 used peak
+  [ -z "$MAX_JOB_VRAM_MIB" ] || interval=2
   for attempt in 1 2; do
     rm -rf "$out"
     [ -s "$log" ] && cp "$log" "$log.prev"   # keep the log of an earlier failed/killed attempt
@@ -55,9 +82,19 @@ run_job() {  # tag fold keep args
     CUDA_VISIBLE_DEVICES=$GPU PYTHONPATH=src $PIN $PY src/train.py \
       --train-csv ann/train/gt.csv --val-csv ann/val/gt.csv --image-root images \
       --output-dir "$out" --held-out-domain "$fold" ${args//\{fold\}/$fold} $EXTRA_ARGS > "$log" 2>&1 &
-    pid=$!; start=$(date +%s); reason=""
+    pid=$!; start=$(date +%s); reason=""; peak=0
     while kill -0 $pid 2>/dev/null; do
-      sleep 20
+      sleep "$interval"
+      kill -0 "$pid" 2>/dev/null || break
+      if [ -n "$MAX_JOB_VRAM_MIB" ]; then
+        if ! used=$(job_vram_mib "$pid"); then reason="VRAM monitoring failed"; break; fi
+        if [ "$used" -gt "$peak" ]; then peak=$used; fi
+        if [ "$used" -ge "$MAX_JOB_VRAM_MIB" ]; then reason="VRAM reached ${used} MiB"; break; fi
+      fi
+      if ! host_storage_ok "$MIN_HOST_FREE_BYTES"; then
+        reason="host SSD reserve reached (available bytes: ${HOST_AVAILABLE:-unknown})"
+        break
+      fi
       now=$(date +%s); last=$(stat -c %Y "$log")
       if past_window_end; then reason="window end"; break; fi
       if [ $((now - last)) -gt $STALL_S ]; then reason="log stalled $((now - last)) s"; break; fi
@@ -66,14 +103,18 @@ run_job() {  # tag fold keep args
     if [ -n "$reason" ]; then
       pkill -TERM -P $pid 2>/dev/null; kill -TERM $pid 2>/dev/null; sleep 10
       pkill -KILL -P $pid 2>/dev/null; kill -KILL $pid 2>/dev/null
+      wait "$pid" 2>/dev/null
       say "$tag/$fold killed ($reason, attempt $attempt)"
       rm -rf "$out"
+      [[ "$reason" = VRAM* ]] && return 3
+      [[ "$reason" = "host SSD reserve reached"* ]] && return 4
       [ "$reason" = "window end" ] && return 2
       continue
     fi
     wait $pid; rc=$?
     if [ $rc -eq 0 ] && [ -e "$out/metrics.json" ]; then
       [ "$keep" = 1 ] || rm -f "$out"/*.pth
+      [ -z "$MAX_JOB_VRAM_MIB" ] || say "$tag/$fold sampled peak VRAM: $peak MiB"
       say "$tag/$fold done in $(( $(date +%s) - start )) s"
       return 0
     fi
@@ -97,12 +138,22 @@ while true; do
   flock -u 9
   [ -z "$job" ] && { say "no pending jobs, exiting"; exit 0; }
   IFS=$'\t' read -r tag fold est keep args <<< "$job"
-  free_gb=$(df -BG --output=avail runs 2>/dev/null | tail -1 | tr -dc 0-9)
-  if [ -n "$free_gb" ] && [ "$free_gb" -lt "$MIN_FREE_GB" ]; then
-    rm -f research/claims/$tag.$fold.claimed; say "only ${free_gb} GB free (< $MIN_FREE_GB), exiting"; exit 1
+  free_bytes=$(df -B1 --output=avail runs/lodo 2>/dev/null | tail -1 | tr -dc 0-9)
+  if [ -z "$free_bytes" ] || [ "$free_bytes" -lt "$((MIN_FREE_GB * 1024**3))" ]; then
+    rm -f "research/claims/$tag.$fold.claimed"
+    say "output volume has insufficient space, or available space could not be checked"
+    exit 1
+  fi
+  if ! host_storage_ok "$HOST_RESUME_FREE_BYTES"; then
+    rm -f "research/claims/$tag.$fold.claimed"
+    say "waiting for $HOST_RESUME_FREE_BYTES bytes of free host SSD (available: ${HOST_AVAILABLE:-unknown})"
+    while [ ! -e research/STOP ] && ! host_storage_ok "$HOST_RESUME_FREE_BYTES"; do sleep 30; done
+    continue
   fi
   wait_for_window "$est"
   say "start $tag/$fold"
   run_job "$tag" "$fold" "$keep" "$args"
+  status=$?
   rm -f research/claims/$tag.$fold.claimed
+  [ "$status" -ne 3 ] || exit 1
 done

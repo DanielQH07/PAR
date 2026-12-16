@@ -1,0 +1,18 @@
+device cuda
+WARNING: tau_eff <= 0 (predicts positive everywhere) for ['LowerBody-Color-Purple']
+ft-samples 180000 -> 2 fine-tuning epochs of 89001 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.7535918211336616, "train_seconds": 69.7867031940259, "mA": 0.7979240470747835, "Inst_F1": 0.7269008995070139, "Challenge_Avg": 0.7601396226447729}
+{"epoch": 2, "phase": "ft", "train_loss": 0.6713308696695369, "train_seconds": 135.52606034802739, "mA": 0.8789039864581043, "Inst_F1": 0.798171959791734, "Challenge_Avg": 0.8359024065750789}
+{"epoch": 3, "phase": "ft", "train_loss": 0.6376119581057871, "train_seconds": 126.26149633503519, "mA": 0.8864522345300118, "Inst_F1": 0.8233242545043329, "Challenge_Avg": 0.8530630051764657}
+---
+fold:             PETA
+heldout_cc:       0.805299
+heldout_raw:      0.761987
+heldout_robust:   0.805299   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.804051
+inst_f1_cc:       0.806551
+inst_prec_cc:     0.793408
+inst_rec_cc:      0.820137
+pred_pos_img:     6.810
+true_pos_img:     6.556
+fold_seconds:     388

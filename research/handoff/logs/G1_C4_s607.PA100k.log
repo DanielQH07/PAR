@@ -1,0 +1,26 @@
+device cuda
+WARNING: tau_eff <= 0 (predicts positive everywhere) for ['UpperBody-Color-Orange', 'UpperBody-Color-Pink', 'LowerBody-Color-Green', 'LowerBody-Color-Orange', 'LowerBody-Color-Purple', 'LowerBody-Color-Red', 'LowerBody-Color-Yellow']
+ft-samples 180000 -> 10 fine-tuning epochs of 18668 images
+{"epoch": 1, "phase": "lp", "train_loss": 1.2955985786169255, "train_seconds": 19.46822996903211, "mA": 0.7264682194601835, "Inst_F1": 0.503117499542531, "Challenge_Avg": 0.5929313994037372}
+{"epoch": 2, "phase": "ft", "train_loss": 0.9926268644758925, "train_seconds": 28.29367430403363, "mA": 0.7508847267622276, "Inst_F1": 0.5115896219989924, "Challenge_Avg": 0.6066700953230098}
+{"epoch": 3, "phase": "ft", "train_loss": 0.9290062613093976, "train_seconds": 28.688166673993692, "mA": 0.7813192397837401, "Inst_F1": 0.5390091692636586, "Challenge_Avg": 0.6358550933091688}
+{"epoch": 4, "phase": "ft", "train_loss": 0.9018331358522894, "train_seconds": 28.579348639003, "mA": 0.8028194505038085, "Inst_F1": 0.5673765524506127, "Challenge_Avg": 0.662826358710581}
+{"epoch": 5, "phase": "ft", "train_loss": 0.88576570347822, "train_seconds": 28.652461031917483, "mA": 0.8174078009769061, "Inst_F1": 0.5904882314676629, "Challenge_Avg": 0.683634969760734}
+{"epoch": 6, "phase": "ft", "train_loss": 0.8747424714753718, "train_seconds": 28.611931571969762, "mA": 0.8327867236669662, "Inst_F1": 0.6078473915019375, "Challenge_Avg": 0.700394464149868}
+{"epoch": 7, "phase": "ft", "train_loss": 0.8674117009254665, "train_seconds": 28.65993914194405, "mA": 0.8392591920151191, "Inst_F1": 0.6202514090960187, "Challenge_Avg": 0.7108734806025401}
+{"epoch": 8, "phase": "ft", "train_loss": 0.8613199270058334, "train_seconds": 28.539646396995522, "mA": 0.8438771202789186, "Inst_F1": 0.6287587554744154, "Challenge_Avg": 0.7180455576226865}
+{"epoch": 9, "phase": "ft", "train_loss": 0.8566823433764612, "train_seconds": 28.74045430100523, "mA": 0.8449497500021053, "Inst_F1": 0.6340618023287828, "Challenge_Avg": 0.7218847523570102}
+{"epoch": 10, "phase": "ft", "train_loss": 0.8539041084112581, "train_seconds": 28.631243494106457, "mA": 0.8440119116623718, "Inst_F1": 0.6361062436951257, "Challenge_Avg": 0.7228614044431005}
+{"epoch": 11, "phase": "ft", "train_loss": 0.8535029161017376, "train_seconds": 28.677117044921033, "mA": 0.8435367205553785, "Inst_F1": 0.6375633705736289, "Challenge_Avg": 0.7236397952819126}
+---
+fold:             PA100k
+heldout_cc:       0.657625
+heldout_raw:      0.611325
+heldout_robust:   0.679859   (attributes with <20 source positives dropped: 1)
+mA_cc:            0.792604
+inst_f1_cc:       0.561929
+inst_prec_cc:     0.414607
+inst_rec_cc:      0.871655
+pred_pos_img:     13.892
+true_pos_img:     6.567
+fold_seconds:     476

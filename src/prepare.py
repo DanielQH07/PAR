@@ -27,7 +27,7 @@ CC_LAMBDA = 0.1
 
 @torch.inference_mode()
 def evaluate_heldout(model, size, held, prior, device, workers=4, save=None,
-                     val_csv=VAL_CSV, train_csv=TRAIN_CSV, image_root=IMAGE_ROOT):
+                     val_csv=VAL_CSV, train_csv=TRAIN_CSV, image_root=IMAGE_ROOT, batch_size=256):
     """model: nn.Module mapping CLIP-normalised images (B, 3, H, W) to 40 logits.
     prior: training-fold positive rate per attribute (used by the calibration).
     val_csv/train_csv/image_root only choose the files (e.g. the official UPAR LOO split from
@@ -35,7 +35,7 @@ def evaluate_heldout(model, size, held, prior, device, workers=4, save=None,
     assert held in DOMAINS
     _, rows = read_rows(val_csv)
     rows = [r for r in rows if r[0].startswith(held + '/')]
-    loader = DataLoader(Images(rows, image_root, tuple(size)), batch_size=256, num_workers=workers,
+    loader = DataLoader(Images(rows, image_root, tuple(size)), batch_size=batch_size, num_workers=workers,
                         multiprocessing_context='spawn' if workers else None)
     model.eval()
     logits, labels = [], []
