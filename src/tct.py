@@ -104,3 +104,30 @@ def jia_weights(prior):
     positives e^(1-r), negatives e^r, r = positive ratio. tau_eff = 1/(1+e^(1-2r)) >= 1/(1+e)."""
     r = np.asarray(prior, dtype=np.float64)
     return np.exp(1 - r), np.exp(r)
+
+
+# ---- C16 / C17: controls for the residual gap between CAPS (C7) and hard-mode runs at the same tau_eff ----
+def caps_reference(pos, total, eps=0.1, power=0.5, cap=0.38):
+    """(w, (A1, B1, A0, B0), tau_eff) of the CAPS loss (C7): target mode, all-image counts, capped negative target."""
+    w = legacy_pos_weight(np.asarray(pos, dtype=np.float64), total, power, 'all')
+    coef = coefficients(w, eps, 'target', cap)
+    return w, coef, tau_eff(*coef)
+
+
+def matched_neg_target(w, tau, eps=0.1):
+    """C16: (w, t-) giving tau_eff = tau in hard mode with positive weight w and t+ = 1 - eps/2.
+    From tau = (1 - 2t-) / (w (1 - eps) + 1 - 2t-):  t- = (1 - (1 - eps) w tau / (1 - tau)) / 2.
+    Very common attributes (prior ~0.9: Age-Adult, Trousers&Shorts) would need t- < 0; they get t- = 0 and the
+    weight that keeps tau, w = (1 - tau) / ((1 - eps) tau)."""
+    w, tau = np.asarray(w, dtype=np.float64), np.asarray(tau, dtype=np.float64)
+    t = (1 - (1 - eps) * w * tau / (1 - tau)) / 2
+    w = np.where(t < 0, (1 - tau) / ((1 - eps) * tau), w)
+    t = np.maximum(t, 0.0)
+    if (t > 1).any():
+        raise ValueError(f'negative target above 1: {t.max()}')
+    return w, t
+
+
+def loss_mass(prior, A1, B1, A0, B0):
+    """C17: expected total BCE coefficient per attribute, pi (A1 + B1) + (1 - pi)(A0 + B0)."""
+    return prior * (A1 + B1) + (1 - prior) * (A0 + B0)

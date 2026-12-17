@@ -980,6 +980,13 @@ def main():
                    help="E2: explicit per-attribute target thresholds {attribute: tau} (e.g. CAPS' tau_eff, see "
                         "analysis/make_tau_json.py); enables TCT without --tct-kappa. '{held}' = held-out domain")
     p.add_argument('--tct-f1-json', type=Path, help='K3 F1 target: json {attribute: F*} from a previous source-val run')
+    p.add_argument('--caps-control', choices=['neg-target', 'scale'],
+                   help='controls at the tau_eff of CAPS (C7: --pos-power 0.5 --label-smoothing 0.1 --neg-pstar-cap 0.38). '
+                        'neg-target (C16): hard BCE with the CAPS weight, t+ = 0.95 and the negative target that keeps '
+                        'tau_eff; scale (C17): needs --tct-tau-json (C12all), multiplies the loss of attribute j by '
+                        'M_caps,j / M_tct,j, the expected BCE mass under the sampler')
+    p.add_argument('--log-grad-rms', type=int, default=0, metavar='N',
+                   help='every N steps accumulate the RMS of dloss/dlogit per attribute, positives and negatives apart')
     p.add_argument('--reinit-head', action='store_true', help='K7 cRT: re-initialise the head after --init-from')
     args = p.parse_args()
     if args.pw_annotated and args.pw_effective:
@@ -1004,6 +1011,15 @@ def main():
         args.weight_mode, args.pw_scope, prior_scope = 'hard', args.tct_scope, args.tct_scope
         if args.tct_target == 'F1' and not args.tct_f1_json:
             p.error('--tct-target F1 needs --tct-f1-json')
+    if args.caps_control:
+        if args.label_smoothing != 0.1 or args.smooth_positives_only or args.neg_pstar_cap or args.attr_pw or args.focal:
+            p.error('--caps-control fixes the CAPS recipe: --label-smoothing 0.1 and no other loss modifier')
+        if args.caps_control == 'scale' and (args.tct_tau_json is None or args.tct_scope != 'all'
+                                             or args.tct_split != 'pos'):
+            p.error('--caps-control scale needs --tct-tau-json <CAPS tau> --tct-scope all --tct-split pos')
+        if args.caps_control == 'neg-target':
+            if tct_on or args.weight_mode != 'hard' or args.pw_scope != 'all' or args.pos_power != 0.5:
+                p.error('--caps-control neg-target needs --weight-mode hard --pos-power 0.5 and no TCT flag')
     if args.tct_split != 'pos' and not tct_on:
         p.error('--tct-split needs --tct-kappa or --tct-tau-json')
     if args.weight_mode in ('hard', 'jia'):
@@ -1111,6 +1127,30 @@ def main():
                 'tau_target': None if tau_target is None else tau_target.tolist(),
                 'tau_eff': [None if np.isnan(t) else float(t) for t in tau_eff],
                 'degenerate': [n for n, t in zip(names, tau_eff) if t <= 0]}
+    caps_neg_t = loss_scale = None
+    if args.caps_control:
+        w_caps, coef_caps, tau_caps = tct.caps_reference(positive, len(labels))
+        e_pos, e_all = tct.scope_counts(labels, domains, annotated, 'effective', sample_weight)
+        pi_eff = e_pos / np.maximum(e_all, 1e-12)
+        tct_info.update(caps_control=args.caps_control, tau_caps=tau_caps.tolist(), prior_effective=pi_eff.tolist())
+        if args.caps_control == 'neg-target':
+            assert np.allclose(w_caps, pos_weight, rtol=1e-5)
+            pos_weight, caps_neg_t = tct.matched_neg_target(w_caps, tau_caps)
+            tp = 1 - args.label_smoothing / 2
+            coef = (pos_weight * tp, pos_weight * (1 - tp), caps_neg_t, 1 - caps_neg_t)
+            tau_eff = tct.tau_eff(*coef)
+            tct_info.update(tau_eff=tau_eff.tolist(), pos_weight=pos_weight.tolist(), neg_target=caps_neg_t.tolist(),
+                            degenerate=[n for n, t in zip(names, tau_eff) if t <= 0])
+        else:
+            coef = tct.coefficients(pos_weight, args.label_smoothing, 'hard')
+            loss_scale = np.where(e_all > 0, tct.loss_mass(pi_eff, *coef_caps) / tct.loss_mass(pi_eff, *coef), 1.0)
+            scaled = tuple(loss_scale * c for c in coef)
+            assert np.allclose(tct.loss_mass(pi_eff, *scaled)[e_all > 0], tct.loss_mass(pi_eff, *coef_caps)[e_all > 0])
+            assert np.abs(tct.tau_eff(*scaled) - tau_eff).max() < 1e-9
+            tct_info['loss_scale'] = loss_scale.tolist()
+        if not args.limit:  # --limit changes the counts, so the tau json of the full split cannot match
+            assert np.abs(tau_eff - tau_caps).max() < 1e-6, 'tau_eff differs from CAPS'
+        print(f'caps-control {args.caps_control}: max |tau - tau_caps| {np.abs(tau_eff - tau_caps).max():.2e}', flush=True)
     if tct_info['degenerate']:
         print(f"WARNING: tau_eff <= 0 (predicts positive everywhere) for {tct_info['degenerate']}", flush=True)
 
@@ -1274,6 +1314,8 @@ def main():
     pos_weight_t = torch.tensor(pos_weight, dtype=torch.float32, device=device)
     neg_weight_t = torch.tensor(neg_weight, dtype=torch.float32, device=device)
     annotated_t = torch.tensor(annotated, device=device)
+    caps_neg_tt = None if caps_neg_t is None else torch.tensor(caps_neg_t, dtype=torch.float32, device=device)
+    loss_scale_t = None if loss_scale is None else torch.tensor(loss_scale, dtype=torch.float32, device=device)
     teachers = []  # B2/K1: frozen teachers see the same augmented batch (resized to their input size); logits averaged
     for tpath in args.teacher or []:
         tdir = Path(tpath.format(held=held))
@@ -1313,6 +1355,7 @@ def main():
             q.requires_grad_(not lp)
         model.train()
         t0, loss_sum, seen_n = time.monotonic(), 0.0, 0
+        step_i, grad_stats = 0, torch.zeros(4, len(names), dtype=torch.float64, device=device)
         for batch in train_loader:
             x, y, d = batch[:3]
             x, y, d = x.to(device, non_blocking=True), y.to(device, non_blocking=True), d.to(device)
@@ -1351,6 +1394,8 @@ def main():
                 pstar = pos_weight_t * old_t / (pos_weight_t * old_t + 1 - old_t)
                 neg_t = torch.where(pstar > c, c / (pos_weight_t * (1 - c) + c), torch.full_like(pstar, old_t))
                 target = torch.where(y > 0.5, target, neg_t.expand_as(y))
+            if caps_neg_tt is not None:  # C16
+                target = torch.where(y > 0.5, target, caps_neg_tt.expand_as(y))
             if args.weight_mode in ('hard', 'jia'):  # K1: weight on the hard label, smoothing does not move tau_eff
                 loss = torch.nn.functional.binary_cross_entropy_with_logits(logits, target, reduction='none')
                 loss = loss * torch.where(y > 0.5, pos_weight_t, neg_weight_t)
@@ -1370,6 +1415,14 @@ def main():
                 p_t = torch.where(y > 0.5, torch.sigmoid(logits), torch.sigmoid(-logits))
                 loss = loss * (1 - p_t).detach().pow(args.focal)
             weight = annotated_t[d]
+            if loss_scale_t is not None:  # C17
+                loss = loss * loss_scale_t
+            if args.log_grad_rms and step_i % args.log_grad_rms == 0:
+                g2 = torch.autograd.grad((loss * weight).sum(), logits, retain_graph=True)[0].double().pow(2)
+                for k, m in enumerate((y * weight, (1 - y) * weight)):
+                    grad_stats[k] += (g2 * m).sum(0)
+                    grad_stats[k + 2] += m.double().sum(0)
+            step_i += 1
             loss = (loss * weight).sum() / weight.sum() + args.anchor * anchor + args.lipsum * lipsum
             if args.consistency and not lp:  # C1: second view = flip + brightness/contrast + random erasing (GPU)
                 x2 = x.flip(-1)
@@ -1473,8 +1526,10 @@ def main():
                                          val_csv=str(args.val_csv), train_csv=str(args.train_csv),
                                          image_root=str(args.image_root), batch_size=args.eval_batch_size)
             row.update(heldout_cc=h['cc']['Challenge_Avg'], heldout_raw=h['raw']['Challenge_Avg'])
-        history.append(row)
         print(json.dumps(row), flush=True)
+        if args.log_grad_rms:  # sums of squares and counts, so epochs/attributes can be pooled later
+            row['grad_sq_pos'], row['grad_sq_neg'], row['grad_n_pos'], row['grad_n_neg'] = grad_stats.tolist()
+        history.append(row)
     if frozen_hash is not None:
         assert backbone_hash(model.vision) == frozen_hash, 'backbone weights changed under --unfreeze 0'
         print('backbone hash unchanged after training', flush=True)

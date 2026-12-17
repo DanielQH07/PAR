@@ -153,3 +153,19 @@ def test_jia_weights_threshold_floor():
     tau = tct.tau_eff_for(wp, 0.1, 'hard', neg_w=wn)
     assert np.allclose(tau, 1 / (1 + np.exp(1 - 2 * r)))
     assert tau.min() >= 1 / (1 + np.e) - 1e-12  # never reaches prior-level thresholds for rare attributes
+
+
+def test_caps_controls_keep_tau_and_mass():
+    total = 60000.0
+    pos = total * np.array([0.0003, 0.001, 0.01, 0.05, 0.2, 0.5, 0.9])
+    w, caps, tau = tct.caps_reference(pos, total)
+    w16, t_neg = tct.matched_neg_target(w, tau)  # C16
+    assert ((t_neg >= 0) & (t_neg < 0.5)).all()
+    assert np.abs(tct.tau_eff(w16 * 0.95, w16 * 0.05, t_neg, 1 - t_neg) - tau).max() < 1e-9
+    assert np.array_equal(w16[:-1], w[:-1]) and t_neg[-1] == 0 and (t_neg[:-1] > 0).all()
+    hard = tct.coefficients(tct.tct_weight(tau), 0.1, 'hard')  # C17
+    prior = pos / total
+    scale = tct.loss_mass(prior, *caps) / tct.loss_mass(prior, *hard)
+    scaled = [scale * c for c in hard]
+    assert np.allclose(tct.loss_mass(prior, *scaled), tct.loss_mass(prior, *caps))
+    assert np.allclose(tct.tau_eff(*scaled), tau)
