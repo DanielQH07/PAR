@@ -14,6 +14,7 @@ Caveat: no domain shift and no backbone fine-tuning, so this tests the head-leve
 flood prediction, ranking collapse), not the representation effects (C7 vs C12all, cRT).
 """
 import argparse
+import functools
 import json
 import os
 import sys
@@ -28,6 +29,7 @@ sys.path[:0] = [str(ROOT / 'analysis'), str(ROOT / 'src')]
 import tct  # noqa: E402
 
 DATA = Path(os.environ.get('COCO_ROOT', ROOT.parent / 'data_coco'))  # holds train2017/, val2017/, annotations/
+LOGDIR = os.environ.get('COCO_LOGDIR', 'logits')
 OUT = ROOT / 'runs/coco_e8'
 EPS = 0.1
 
@@ -108,7 +110,7 @@ def features(batch=128):
     print('peak MiB', torch.cuda.max_memory_allocated() // 2 ** 20)
 
 
-def configs(pi):
+def configs(pi, extra=False):
     """name -> (A1, B1, A0, B0) per attribute; weights from training-split counts as in train.py (scope 'all')."""
     w = lambda q: ((1 - pi) / pi) ** q
     c = {'C0': tct.coefficients(w(0), 0.0, 'target'),
@@ -128,6 +130,12 @@ def configs(pi):
     c['C16'] = (w16 * tp, w16 * (1 - tp), t16, 1 - t16)
     for k in ('C12all', 'C16'):
         assert np.allclose(tct.tau_eff(*c[k]), tau7), k
+    if extra:  # label-smoothing sweep of the flood boundary w >= 2/eps - 1, and ASL (no closed form)
+        c = {}
+        for q in (.75, 1):
+            for e in (.05, .1, .15, .2):
+                c[f'T{q:g}e{e:g}'] = tct.coefficients(w(q), e, 'target')
+        c['ASL'] = tct.coefficients(w(0), 0.0, 'target')  # placeholder: tau stored as NaN
     return c
 
 
@@ -140,13 +148,13 @@ def train(seeds, epochs=40, bs=1024, lr=1e-3, only=None):
     y, v = lab['y_train'].astype(np.float32), lab['is_val']
     pi = np.clip(y[~v].mean(0), 1e-4, 1 - 1e-4)
     Xtr, ytr, Xv = torch.from_numpy(X[~v]), torch.from_numpy(y[~v]), torch.from_numpy(X[v])
-    (OUT / 'logits').mkdir(exist_ok=True)
-    for name, coef in configs(pi).items():
+    (OUT / LOGDIR).mkdir(exist_ok=True)
+    for name, coef in configs(pi, LOGDIR != 'logits').items():
         if only and name not in only:
             continue
         A1, B1, A0, B0 = (torch.tensor(a, dtype=torch.float32) for a in coef)
         for s in seeds:
-            f = OUT / f'logits/{name}_s{s}.npz'
+            f = OUT / LOGDIR / f'{name}_s{s}.npz'
             if f.exists():
                 continue
             g = torch.Generator().manual_seed(s)
@@ -161,14 +169,99 @@ def train(seeds, epochs=40, bs=1024, lr=1e-3, only=None):
                 for idx in torch.randperm(len(Xtr), generator=g)[: (len(Xtr) // bs) * bs].view(-1, bs):
                     z, yy = head(Xtr[idx]), ytr[idx]
                     a, b = torch.where(yy > .5, A1, A0), torch.where(yy > .5, B1, B0)
-                    loss = (a * torch.nn.functional.softplus(-z) + b * torch.nn.functional.softplus(z)).mean()
+                    if name == 'ASL':  # Ridnik et al. ICCV 2021: gamma+ 0, gamma- 4, clip 0.05
+                        pr = torch.sigmoid(z)
+                        pm = (pr - 0.05).clamp(min=0)
+                        loss = (yy * torch.nn.functional.softplus(-z)
+                                - (1 - yy) * pm.pow(4) * torch.log((1 - pm).clamp(min=1e-8))).sum(1).mean() / yy.shape[1]
+                    else:
+                        loss = (a * torch.nn.functional.softplus(-z) + b * torch.nn.functional.softplus(z)).mean()
                     opt.zero_grad()
                     loss.backward()
                     opt.step()
                     sch.step()
             with torch.no_grad():
-                np.savez(f, val=head(Xv).numpy(), test=head(Xt).numpy(), tau=tct.tau_eff(*coef))
+                np.savez(f, val=head(Xv).numpy(), test=head(Xt).numpy(), tau=np.full(len(pi), np.nan) if name == 'ASL' else tct.tau_eff(*coef))
             print(name, s, 'done', flush=True)
+
+
+def _seed_worker(base, w):
+    np.random.seed(base + w)
+
+
+class ImsAug(Ims):
+    """train view: random horizontal flip on top of the centre crop"""
+
+    def __getitem__(self, i):
+        x = super().__getitem__(i)
+        return x.flip(-1) if np.random.rand() < 0.5 else x
+
+
+def finetune(seeds, only=None, epochs=2, bs=int(os.environ.get('COCO_FT_BS', 64)), lr_bb=1e-5, lr_head=1e-3):
+    """P2: end-to-end MetaCLIP B/16 + linear head on COCO, same (A1, B1, A0, B0) as E8. Logits -> logits_ft/."""
+    import torch
+    from torch.utils.data import DataLoader
+    from clip_vit import CLIPVision
+    lab = np.load(OUT / 'labels.npz')
+    y, v = lab['y_train'].astype(np.float32), lab['is_val']
+    pi = np.clip(y[~v].mean(0), 1e-4, 1 - 1e-4)
+    od = OUT / 'logits_ft'
+    od.mkdir(exist_ok=True)
+    ftr, ytr = lab['f_train'][~v], torch.from_numpy(y[~v])
+    lim = int(os.environ.get('COCO_FT_LIMIT', 0)) or None  # smoke test only
+    ftr, ytr = ftr[:lim], ytr[:lim]
+    od = od if lim is None else OUT / 'logits_ft_smoke'
+    od.mkdir(exist_ok=True)
+    for name, coef in configs(pi).items():
+        if only and name not in only:
+            continue
+        A1, B1, A0, B0 = (torch.tensor(a, dtype=torch.float32, device='cuda') for a in coef)
+        for s in seeds:
+            f = od / f'{name}_s{s}.npz'
+            if f.exists():
+                continue
+            torch.manual_seed(s)
+            np.random.seed(s)
+            model = CLIPVision((224, 224), embed=512)
+            st = torch.load(ROOT / 'weights_own/metaclip_b16/pytorch_model.bin', map_location='cpu', weights_only=True)
+            model.load_hf_state({k: v_.float() for k, v_ in st.items()})
+            head = torch.nn.Linear(768, y.shape[1])  # post-LN CLS, as the E8 features
+            with torch.no_grad():
+                head.weight.normal_(0, 0.01)
+                head.bias.copy_(torch.from_numpy(np.log(pi / (1 - pi))))
+            model, head = model.cuda().train(), head.cuda()
+            opt = torch.optim.AdamW([{'params': model.parameters(), 'lr': lr_bb},
+                                     {'params': head.parameters(), 'lr': lr_head}], weight_decay=0.05)
+            idx = np.arange(len(ftr))
+            steps = epochs * (len(idx) // bs)
+            sch = torch.optim.lr_scheduler.OneCycleLR(opt, [lr_bb, lr_head], total_steps=steps, pct_start=0.05)
+            for ep in range(epochs):
+                order = np.random.permutation(idx)[: (len(idx) // bs) * bs]
+                dl = DataLoader(ImsAug(ftr[order]), batch_size=bs, num_workers=12, drop_last=True,
+                                worker_init_fn=functools.partial(_seed_worker, s * 100 + ep * 10))
+                for k, x in enumerate(dl):
+                    yy = ytr[order[k * bs:(k + 1) * bs]].cuda()
+                    with torch.autocast('cuda', dtype=torch.bfloat16):
+                        z = head(model(x.cuda(non_blocking=True))[0]).float()
+                    a, b = torch.where(yy > .5, A1, A0), torch.where(yy > .5, B1, B0)
+                    loss = (a * torch.nn.functional.softplus(-z) + b * torch.nn.functional.softplus(z)).mean()
+                    opt.zero_grad(set_to_none=True)
+                    loss.backward()
+                    opt.step()
+                    sch.step()
+                    if k % 200 == 0:
+                        print(name, s, 'ep', ep, k, '/', len(dl), f'{loss.item():.4f}', flush=True)
+            model.eval()
+            out = {}
+            with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
+                for split, files in (('val', lab['f_train'][v][:lim]), ('test', lab['f_test'][:lim])):
+                    zs = [head(model(x.cuda())[0]).float().cpu().numpy()
+                          for x in DataLoader(Ims(files), batch_size=2 * bs, num_workers=12)]
+                    out[split] = np.concatenate(zs)
+            np.savez(f, val=out['val'], test=out['test'], tau=tct.tau_eff(*coef))
+            print(name, s, 'done', flush=True)
+            del model, head, opt
+            torch.cuda.empty_cache()
 
 
 def audit():
@@ -179,7 +272,7 @@ def audit():
     y, v, yt = lab['y_train'], lab['is_val'], lab['y_test']
     yv, pi = y[v], np.clip(y[~v].mean(0), 1e-4, 1 - 1e-4)
     rows, flood = [], []
-    for f in sorted((OUT / 'logits').glob('*.npz')):
+    for f in sorted((OUT / LOGDIR).glob('*.npz')):
         name, s = f.stem.rsplit('_s', 1)
         d = np.load(f)
         zv, zt, tau = d['val'], d['test'], d['tau']
@@ -201,8 +294,9 @@ def audit():
                               predicted=bool(tau[j] <= 0), pos_rate_test=rate[j], flooded=bool(rate[j] > 0.95)))
         print(name, s, ' '.join(f"{r['strategy']}={r['H']:.2f}" for r in rows[-3:]), f'mAP={mAP:.2f}', flush=True)
     df, fl = pd.DataFrame(rows), pd.DataFrame(flood)
-    df.to_csv(OUT / 'audit.csv', index=False)
-    fl.to_csv(OUT / 'flood.csv', index=False)
+    sfx = '' if LOGDIR == 'logits' else '_' + LOGDIR
+    df.to_csv(OUT / f'audit{sfx}.csv', index=False)
+    fl.to_csv(OUT / f'flood{sfx}.csv', index=False)
     t = df.groupby(['config', 'strategy']).H.agg(['mean', 'std']).unstack()
     t.columns = [f'{a}_{b}' for a, b in t.columns]
     t['mAP'] = df.groupby('config').mAP.mean()
@@ -213,15 +307,16 @@ def audit():
     txt = ['# E8 COCO (tự sinh bởi analysis/coco_e8.py audit)\n', t.sort_values('mean_attr_val', ascending=False).round(2).to_string(),
            '\nKhoảng chênh H giữa các cấu hình: ' + ', '.join(f'{k} {r:.2f}' for k, r in rng.items()),
            '\n\n## Flood (trung bình qua seed; flooded = >95% ảnh test đoán positive)\n', fs.round(2).to_string()]
-    (OUT / 'summary.md').write_text('\n'.join(txt) + '\n')
+    (OUT / f'summary{sfx}.md').write_text('\n'.join(txt) + '\n')
     print('\n'.join(txt))
 
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['labels', 'features', 'train', 'audit'])
+    ap.add_argument('cmd', choices=['labels', 'features', 'train', 'audit', 'finetune'])
     ap.add_argument('--seeds', type=int, default=5)
     ap.add_argument('--only', nargs='*')
     a = ap.parse_args()
     {'labels': labels, 'features': features, 'audit': audit,
-     'train': lambda: train(range(605, 605 + a.seeds), only=a.only)}[a.cmd]()
+     'train': lambda: train(range(605, 605 + a.seeds), only=a.only),
+     'finetune': lambda: finetune(range(605, 605 + a.seeds), only=a.only)}[a.cmd]()

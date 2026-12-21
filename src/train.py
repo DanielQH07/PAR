@@ -938,7 +938,7 @@ def main():
                         "image's source domain), predict with z; use with --pos-power 0")
     p.add_argument('--pw-effective', action='store_true',
                    help='A4: pos_weight from the sampler-weighted, annotation-masked training distribution')
-    p.add_argument('--loss-control', choices=['standard', 'outer', 'clip19', 'asl'], default='standard')
+    p.add_argument('--loss-control', choices=['standard', 'outer', 'clip19', 'asl', 'spa'], default='standard')
     p.add_argument('--pw-annotated', action='store_true',
                    help='Count only available label pairs; do not apply sampler weighting')
     p.add_argument('--smooth-positives-only', action='store_true',
@@ -1356,6 +1356,7 @@ def main():
         model.train()
         t0, loss_sum, seen_n = time.monotonic(), 0.0, 0
         step_i, grad_stats = 0, torch.zeros(4, len(names), dtype=torch.float64, device=device)
+        grad_conc = torch.zeros(4, len(names), dtype=torch.float64, device=device)  # per-sample concentration
         for batch in train_loader:
             x, y, d = batch[:3]
             x, y, d = x.to(device, non_blocking=True), y.to(device, non_blocking=True), d.to(device)
@@ -1411,6 +1412,11 @@ def main():
                 # Hard targets, gamma_pos=1, gamma_neg=4, detached focusing factor.
                 pt = torch.where(y > 0.5, prob, neg)
                 loss = -pt.clamp_min(1e-8).log() * (1 - pt.detach()).pow(4 - 3 * y)
+            elif args.loss_control == 'spa':
+                # Cheng & Vasconcelos CVPR 2024, eq. 16 with (zeta+, k+, b+, zeta-, k-, b-) = (1, 1, 0, 5, 3, 1)
+                z = logits.float()
+                loss = torch.where(y > 0.5, torch.nn.functional.softplus(-z),
+                                   torch.nn.functional.softplus(3 * (z - 1)) / 5)
             if args.focal:  # G8: focal modulation (1 - p_t)^gamma on top of pos_weight (hard, e.g. occluded, examples)
                 p_t = torch.where(y > 0.5, torch.sigmoid(logits), torch.sigmoid(-logits))
                 loss = loss * (1 - p_t).detach().pow(args.focal)
@@ -1422,6 +1428,11 @@ def main():
                 for k, m in enumerate((y * weight, (1 - y) * weight)):
                     grad_stats[k] += (g2 * m).sum(0)
                     grad_stats[k + 2] += m.double().sum(0)
+                g2w = g2 * weight.double()  # per-sample squared logit gradient (masked by annotation weight)
+                grad_conc[0] += g2w.sum(0)           # sum g^2   -> Kish ESS = (sum g^2)^2 / sum g^4 per batch
+                grad_conc[1] += g2w.pow(2).sum(0)    # sum g^4
+                grad_conc[2] += g2w.max(0).values / g2w.sum(0).clamp(min=1e-30)  # top-1 sample share in batch
+                grad_conc[3] += 1
             step_i += 1
             loss = (loss * weight).sum() / weight.sum() + args.anchor * anchor + args.lipsum * lipsum
             if args.consistency and not lp:  # C1: second view = flip + brightness/contrast + random erasing (GPU)
@@ -1529,6 +1540,7 @@ def main():
         print(json.dumps(row), flush=True)
         if args.log_grad_rms:  # sums of squares and counts, so epochs/attributes can be pooled later
             row['grad_sq_pos'], row['grad_sq_neg'], row['grad_n_pos'], row['grad_n_neg'] = grad_stats.tolist()
+            row['grad_sum2'], row['grad_sum4'], row['grad_top1_share'], row['grad_steps'] = grad_conc.tolist()
         history.append(row)
     if frozen_hash is not None:
         assert backbone_hash(model.vision) == frozen_hash, 'backbone weights changed under --unfreeze 0'

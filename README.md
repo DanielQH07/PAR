@@ -1,130 +1,91 @@
-# UPAR 2027 Track 1: pedestrian attribute recognition under domain shift
+# TCT 3 · Chạy tiếp thí nghiệm PAR trên server mới
 
-Entry for the [UPAR Challenge 2027, Track 1](https://www.codabench.org/competitions/18180/). The model predicts 40
-binary attributes per pedestrian crop. It trains on Market1501, PA100k and PETA and is tested on unseen domains
-(MEVID, synthetic). The submission is code that runs on an A10 GPU within 300 s.
+Nhánh `Dang/tct_3` bắt đầu từ checkpoint MetaCLIP-B/16 đã fine-tune trên từng fold. 36 lượt ghép chéo với EMA 0,999 và 9 lượt trộn loss đã xong ở máy cũ. Không chạy lại các lượt đó. Bước tiếp theo là kiểm tra ảnh hưởng của EMA và thử warm-start. Chỉ dùng dữ liệu công khai đã được cấp quyền, giữ checkpoint và dự đoán từng ảnh ngoài Git.
 
-## Architecture
+## 1. Chuẩn bị máy đích
 
-The current best submission is `178` (Codabench Challenge_Avg 0.8006).
+Linux, Bash, GNU timeout, Python có PyTorch CUDA và GPU hỗ trợ BF16. Môi trường đã kiểm tra parser và dữ liệu dùng Python 3.14, PyTorch 2.13.0+cu130, NumPy 2.4.6, pandas 3.0.6. Có thể dùng môi trường GPU sẵn có qua biến PYTHON. Nếu tạo môi trường mới, chọn wheel PyTorch phù hợp driver của máy.
 
-```
-image ──► MetaCLIP ViT-B/16, 288×144 ──► 40 logits ─┐
-      ──► PE-B PE-Core B/16, 256×128 ──► 40 logits ─┼─► calibrate ─► sigmoid ─► per-attribute weighted mean ─► + bias ─► > 0.5
-      ──► PE-L PE-Core L/14, 336×168 ──► 40 logits ─┘
-```
+~~~bash
+git clone --depth 1 --single-branch -b Dang/tct_3 https://github.com/DanielQH07/PAR.git
+cd PAR
+python3 -m venv .venv
+.venv/bin/python -m pip install torch torchvision
+.venv/bin/python -m pip install -r requirements-research.txt
+.venv/bin/python -m pytest -q tests
+./run_tct3.sh status
+~~~
 
-| Member | Training data | Weights | Colour attributes (24) | Other attributes (16) |
-|---|---|---|---:|---:|
-| MetaCLIP B/16 288×144 | train+val | uniform soup of 3 seeds | 1/3 | 1/2 |
-| PE-B PE-Core B/16 256×128 | train | uniform soup of 3 seeds | 1/3 | 0 |
-| PE-L PE-Core L/14 336×168 | train | soup of 3 seeds, WiSE-FT α 0.7 towards the pre-trained weights | 1/3 | 1/2 |
+## 2. Chuyển đầu vào riêng
 
-- **Each member:**
-  - an image encoder initialised from generic image–text pretraining;
-  - the pooled embedding goes through LayerNorm + Linear(40).
-- **Training:**
-  - 1 linear-probe epoch, then full fine-tuning with layer-wise lr decay (0.8 for B/16, 0.85 for L/14);
-  - AdamW, EMA 0.999;
-  - BCE with pos_weight ((N−P)/P)^0.5, label smoothing 0.1, unannotated (domain, attribute) pairs masked;
-  - domain-balanced sampling;
-  - augmentation: crop, flip, low-res, blur, brightness/contrast, random erasing;
-  - MEVID-like degradation (motion blur + 64–128 px + JPEG q30–50) with p 0.4 for MetaCLIP and PE-L;
-  - PE-L also uses stronger degradation: low-res p 0.5 and JPEG p 0.3.
-- **Calibration:** each member's logits are shifted by 0.1 × (mean logit on 4 fixed content-free images − prior
-  logit).
-- **Bias:** +0.10 probability on UpperBody-Color-Other and LowerBody-Color-Other, −0.05 on Age-Adult.
-- **Selection:** leave-one-domain-out (LODO). Train on two source datasets, score the third, for three folds. Keep a
-  change only if Challenge_Avg rises and instance recall and colour mA do not fall on every fold (`src/lodo_gate.py`).
-  Test images and labels are never used for training or calibration. Later rounds train on train+val, so val no
-  longer ranks submissions; the Color-Other / Age-Adult biases, the WiSE α and the member choice were then picked
-  from the Codabench leaderboard (3 submissions per day), which risks overfitting the public test set.
+Code không tải ảnh, không chứa model hay các báo cáo. Đặt TCT_DATA trỏ tới **thư mục chứa** ann, images, weights_own và runs. Nếu bỏ trống, chương trình tìm bên trong repo. Danh sách đầy đủ đã kiểm tra có 131.118 file, khoảng 7,57 GB. Không cần sao chép toàn bộ runs. Cần đúng bộ sau.
 
-All submissions and their scores are listed in `result.md`.
+~~~text
+ann/train/gt.csv
+ann/val/gt.csv
+images/{Market1501,PA100k,PETA}/...
+weights_own/metaclip_b16/pytorch_model.bin
+runs/lodo/BB_{C7,C12all}_s{605,606,607}/{PA100k,Market1501,PETA}/best_ema.pth
+runs/lodo/BB_{C7,C12all}_s{605,606,607}/{PA100k,Market1501,PETA}/probe.npz
+runs/lodo/BB_C7_s605/{PA100k,Market1501,PETA}/probe_val.npz
+~~~
 
-## Code
+Nếu đầu vào đã có trên máy đích, bỏ qua bước rsync. Nếu cần chuyển, trên **máy nguồn** chạy từ checkout nhánh này. Đặt SRC trỏ tới dữ liệu máy cũ. Thay đích SSH bằng máy được phép dùng dữ liệu. Đảm bảo thư mục đích đã tồn tại. Tệp danh sách có tên ảnh, chỉ lưu ngoài Git. Dùng -L để sao chép nội dung của liên kết mềm.
 
-```
-src/
-├── train.py              # training (--arch b16 | l14 | siglip | pe | pel), held-out scoring -> probe.npz
-├── prepare.py            # fixed held-out scorer (calibration + Codabench metric)
-├── job.sh                # one recipe on the 3 LODO folds
-├── lodo_gate.py          # compare two ensemble layouts on the LODO probes
-├── soup.py               # uniform weight soup of several runs
-├── wise_from_run.py      # soup + WiSE-FT of PE runs
-├── export_pe.py          # PE checkpoint -> TorchScript + calibration offsets
-├── v8_pipeline.sh        # T2: 3 seeds + weight soup + single-member package (+ smoke checks)
-├── package_submission.py # single-member package
-├── build_ensemble.py     # base package + PE members -> submission zip
-├── tweak_zip.py          # re-weight members / add biases on a built zip
-├── build_submission.sh   # final 3-member layout (build_ensemble.py + tweak_zip.py)
-├── clip_vit.py           # CLIP vision tower shared by training and the submission
-└── download_weights.py   # pretrained backbones
-submission/task1/         # run.py (inference, time budget), metadata.yaml, assets/
-```
+~~~bash
+export SRC=/path/to/original/PAR
+export DEST=user@server:/data/tct-input/
+umask 077
+list=$(mktemp)
+TCT_DATA="$SRC" ./run_tct3.sh files > "$list" &&
+  rsync -aL --partial --info=progress2 --files-from="$list" "$SRC/" "$DEST"
+rm -f "$list"
+~~~
 
-## Setup
+Dùng `files --pilot-only` nếu chỉ chuyển seed 605 cho pilot. Có thể chuyển bổ sung seed 606 và 607 bằng lệnh đầy đủ sau. Không cần các file metrics cũ để train.
 
-```bash
-python3.11 -m venv .venv && source .venv/bin/activate
-pip install torch==2.14.0 torchvision==0.29.0 --index-url https://download.pytorch.org/whl/cu130
-pip install -r requirements-research.txt
-git clone https://github.com/speckean/UPAR-Challenge-2027.git ../upar2027_official
-(cd ../upar2027_official && python download_datasets.py --data-dir "$OLDPWD/data/phase1")
-ln -s ../upar2027_official/data/annotations/task1 ann && ln -s data/phase1 images
-python src/download_weights.py metaclip pe pel
-```
+Để đối chiếu EMA cũ, tùy chọn sao chép riêng các file `probe.npz` từ thư mục `research_audit/week_a/runs` cũ theo cấu trúc `<seed>_<fold>_<encoder>_<head>/probe.npz`. Đặt TCT_EMA trỏ tới thư mục cha chứa 36 thư mục con này trên máy đích khi chạy summary. Nếu chưa có thì bỏ biến này.
 
-## Build the submission
+## 3. Kiểm tra và chạy
 
-Recipe of `178`. Seeds 605, 606 and 607 for every member.
+Trên **máy đích**, dùng cùng TCT_OUT khi tiếp tục. Chừa khoảng 25 GiB cho kết quả 54 lượt và thêm khoảng 7 GiB nếu chạy BCE. Không dùng một thư mục đầu ra chung cho hai máy đang train.
 
-```bash
-export PYTHONPATH=src
-COMMON="--train-csv ann/train/gt.csv --val-csv ann/val/gt.csv --image-root images --workers 4"
+~~~bash
+export TCT_DATA=/data/tct-input
+export TCT_OUT="$PWD/runs/tct3"
+export CUDA_VISIBLE_DEVICES=0
+./run_tct3.sh check
+./run_tct3.sh continue
+~~~
 
-# MetaCLIP B/16 288×144, train+val, MEVID-like degradation -> soup -> base package
-for s in 605 606 607; do
-  python src/train.py --weights weights_own/metaclip_b16 --unfreeze 12 --llrd 0.8 --ft-samples 180000 \
-    --exact-samples --train-on-val --size 288 144 --mevid-prob 0.4 --seed $s $COMMON --output-dir runs/mc288mevid_s$s
-done
-python src/soup.py runs/mc288mevidsoup3 runs/mc288mevid_s605 runs/mc288mevid_s606 runs/mc288mevid_s607
-python src/package_submission.py --weights weights_own/metaclip_b16 --train-csv ann/train/gt.csv \
-  --val-csv ann/val/gt.csv --cc 0.1 --member dg:runs/mc288mevidsoup3 --out builds/ensemble_mc288mevid
+Lệnh check kiểm tra file, hash hai CSV, nhãn probe nguồn và import của train.py. Có thể chạy trên CPU. Không kiểm tra toàn bộ nội dung trọng số. Chỉ nạp checkpoint tin cậy. Dùng `check --pilot-only` và `pilot` khi chỉ có seed 605. Chạy không có đối số sẽ in kế hoạch, không khởi động train.
 
-# PE-B 256×128 -> soup (α 1.0 = plain soup) -> TorchScript
-for s in 605 606 607; do
-  python src/train.py --arch pe --weights weights_own/pe_core_b16 --unfreeze 12 --llrd 0.8 --ft-samples 180000 \
-    --batch-size 64 --seed $s $COMMON --output-dir runs/full_pe$s
-done
-python src/wise_from_run.py runs/pebsoup3 1.0 weights_own/pe_core_b16 runs/full_pe605 runs/full_pe606 runs/full_pe607
-UPAR_EXPORT_RUN=runs/pebsoup3 UPAR_EXPORT_OUT=exports/pebsoup3 UPAR_EXPORT_FILE=pebsoup3.pt python src/export_pe.py
+Để chạy nền, thay lệnh continue phía trên bằng lệnh sau. Không cần giữ kết nối SSH. Không tạo cron.
 
-# PE-L 336×168, MEVID-like + stronger degradation -> soup + WiSE-FT α 0.7 -> TorchScript
-for s in 605 606 607; do
-  python src/train.py --arch pel --weights weights_own/pe_core_l14 --unfreeze 24 --llrd 0.85 --batch-size 32 \
-    --grad-ckpt --size 336 168 --ft-samples 360000 --mevid-prob 0.4 --lowres-prob 0.5 --jpeg-prob 0.3 \
-    --seed $s $COMMON --output-dir runs/pel336mevidstr_s$s
-done
-python src/wise_from_run.py runs/pel336mevidstrw7 0.7 weights_own/pe_core_l14 \
-  runs/pel336mevidstr_s605 runs/pel336mevidstr_s606 runs/pel336mevidstr_s607
-UPAR_EXPORT_RUN=runs/pel336mevidstrw7 UPAR_EXPORT_OUT=exports/pel336mevidstrw7 UPAR_EXPORT_FILE=pel336mevidstrw7.pt \
-  python src/export_pe.py
+~~~bash
+mkdir -p "$TCT_OUT"
+nohup ./run_tct3.sh continue > "$TCT_OUT/queue.log" 2>&1 < /dev/null &
+tail -f "$TCT_OUT/queue.log"
+~~~
 
-# 3-member zip: weights per attribute group + Color-Other / Age-Adult biases
-bash src/build_submission.sh builds/ensemble_mc288mevid.zip exports/pel336mevidstrw7/pel336mevidstrw7.pt \
-  178 mc288mevid-pebcol-pel336mevidstrw7-colother10-adult05
-```
+| Lệnh sau ./run_tct3.sh | Hành vi |
+|---|---|
+| plan | In toàn bộ câu lệnh dự kiến, gồm nhánh có điều kiện và BCE tùy chọn |
+| pilot | Seed 605, P1 gồm 12 lượt reset head, P2 gồm 6 lượt giữ head C7. Khoảng 40–50 phút khi A5000 trống |
+| continue | Chạy tiếp pilot còn thiếu, thêm 24 lượt P1 và 12 lượt P2 nếu qua điều kiện nguồn. Tổng 42 hoặc 54 lượt, dự trù 2 giờ 15 phút cho toàn đợt |
+| bce | Đối chứng riêng 18 lượt, dùng BCE thường trên hai encoder đã khóa. Chỉ dùng khi cần so với giao thức ngắn không EMA |
+| status | Đếm lượt hoàn chỉnh theo nhóm |
+| summary | Chấm lại kết quả đã xong bằng CPU. Không train |
 
-The zip is saved as `{id}_{name}.zip` by `src/save_submission.py` (directory set by `UPAR_SUBMIT_DIR`); upload it as
-is. Hardware: 16 GB GPU is enough (PE-L at batch 32 with gradient checkpointing). Training time is about 5 h on one
-RTX 5080 (PE-L ≈ 90 min per seed).
+P1 và P2 cùng giữ encoder cố định, head LR 0,001, batch 64, mục tiêu 60.000 ảnh làm tròn epoch, EMA = 0. Hai head dùng C7 và C12all. P1 khởi tạo lại head, P2 tiếp tục từ head của checkpoint C7 với optimizer mới. Chỉ C12all dùng bản đồ ngưỡng theo fold trong research/tau.
 
-## Evaluate a change
+P2 chỉ mở thêm seed khi chuyển sang C12all trên source-calibration đạt Late cao hơn cả giữ nguyên checkpoint C7 và tiếp tục C7, Late hơn tiếp tục C7 ở ít nhất hai miền, Early và Middle không thấp hơn checkpoint gốc quá 0,25 điểm. Quyết định dùng trung bình đều ba miền nguồn theo fold, trước khi tổng hợp điểm đích. Mã train có lưu dự đoán đích của từng lượt. Không dùng chúng để chọn lịch. P1 không phụ thuộc kết quả P2.
 
-```bash
-bash src/job.sh MYRUN --arch pel --weights weights_own/pe_core_l14 --size 280 140 --unfreeze 24 --llrd 0.85 \
-  --ft-samples 360000 --seed 606 --batch-size 64 --workers 2
-python src/lodo_gate.py --expert t2=runs/lodo/T2 --expert pe606=runs/lodo/PE606 --expert new=runs/lodo/MYRUN \
-  --baseline "colour=t2+pe606 other=t2+pe606" --candidate "colour=t2+pe606 other=t2+new"
-```
+## 4. Dừng, tiếp tục và đọc kết quả
+
+- Tạo `touch "$TCT_OUT/STOP"` để dừng trước lượt tiếp theo. Xóa cờ bằng `rm "$TCT_OUT/STOP"` rồi chạy lại đúng lệnh với cùng biến môi trường.
+- Mỗi job có log riêng. Mặc định timeout 1.200 giây mỗi lượt, có thể đặt TCT_TIMEOUT=2400s. Lỗi sẽ dừng hàng đợi. Sửa nguyên nhân rồi chạy lại. Thư mục dở được đổi tên thành interrupted-... để giữ log và kết quả trung gian. Resume theo lượt, không resume giữa epoch.
+- Chỉ bỏ qua job có DONE, metrics.json, best_ema.pth và đủ hai probe. Không trộn cấu hình mới vào TCT_OUT cũ. Không có tiến trình nền tự khởi động sau reboot.
+- source_gate.csv ghi điểm nguồn của pilot. per_label.csv và summary.csv ghi điểm đích cùng joint baseline tương ứng. effects.csv ghi các tương phản P1 của khối đủ bốn ô, có thêm EMA gốc khi dùng TCT_EMA. Chỉ diễn giải sau khi đủ tất cả fold và seed cần so sánh. Một seed đủ có 51 cặp nhãn hiếm–miền cho mỗi ô.
+- Đánh giá theo tỷ lệ ảnh được xem trong ba khoảng 0,1–1%, 1–10%, 10–100% và hai mốc 2%, 20%. Loại 5 dòng validation đã xác định theo đúng phiên bản CSV. Không đổi thứ tự hàng. Mã nguồn ở tct3/budget.py và tct3/runner.py.
+- Kiểm tra hội tụ dài trên feature cache, Distribution-Balanced Loss và DINOv3-L là hướng sau. Chưa nằm trong hàng đợi này. Các script trong analysis/ phục vụ thí nghiệm cũ có thể cần thêm dữ liệu riêng.
