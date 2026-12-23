@@ -778,7 +778,8 @@ def caption_bank(weights, tokenizer, rows_labels, rows_domains, annotated, names
     return torch.cat(feats), keys
 
 
-def predict(model, loader, device):
+def predict(model, loader, device, return_logits=False):
+    raw = []
     model.eval()
     probs, labels, domains = [], [], []
     with torch.inference_mode(), torch.autocast(device.type, dtype=torch.bfloat16,
@@ -787,10 +788,13 @@ def predict(model, loader, device):
             logits = model(x.to(device, non_blocking=True)).float()
             if hasattr(model, 'domain_bias'):
                 logits = logits + model.domain_bias[GENERIC]
+            if return_logits:
+                raw.append(logits.cpu().numpy())
             probs.append(logits.sigmoid().cpu().numpy())
             labels.append(y.numpy())
             domains.append(d.numpy())
-    return np.concatenate(probs), np.concatenate(labels), np.array(DOMAINS)[np.concatenate(domains)]
+    result = np.concatenate(probs), np.concatenate(labels), np.array(DOMAINS)[np.concatenate(domains)]
+    return (*result, np.concatenate(raw)) if return_logits else result
 
 
 def backbone_hash(module):
@@ -938,7 +942,7 @@ def main():
                         "image's source domain), predict with z; use with --pos-power 0")
     p.add_argument('--pw-effective', action='store_true',
                    help='A4: pos_weight from the sampler-weighted, annotation-masked training distribution')
-    p.add_argument('--loss-control', choices=['standard', 'outer', 'clip19', 'asl', 'spa'], default='standard')
+    p.add_argument('--loss-control', choices=['standard', 'outer', 'clip19', 'asl', 'spa', 'db_focal', 'two_way', 'asl_grad', 'focal_grad'], default='standard')
     p.add_argument('--pw-annotated', action='store_true',
                    help='Count only available label pairs; do not apply sampler weighting')
     p.add_argument('--smooth-positives-only', action='store_true',
@@ -988,7 +992,14 @@ def main():
     p.add_argument('--log-grad-rms', type=int, default=0, metavar='N',
                    help='every N steps accumulate the RMS of dloss/dlogit per attribute, positives and negatives apart')
     p.add_argument('--reinit-head', action='store_true', help='K7 cRT: re-initialise the head after --init-from')
+    p.add_argument('--placement-cell',choices=['C18','C19'])
+    p.add_argument('--audit-selection', action='store_true')
     args = p.parse_args()
+    if args.audit_selection:
+        from selection_audit import source_map
+        if not args.held_out_domain or args.train_on_val or args.lora or args.domain_tags:
+            p.error('Selection audit requires a source validation split and an ordinary head')
+        best_map = -1.0
     if args.pw_annotated and args.pw_effective:
         p.error('--pw-annotated and --pw-effective are mutually exclusive')
     legacy_scope = 'effective' if args.pw_effective else 'annotated' if args.pw_annotated else 'all'
@@ -1127,6 +1138,18 @@ def main():
                 'tau_target': None if tau_target is None else tau_target.tolist(),
                 'tau_eff': [None if np.isnan(t) else float(t) for t in tau_eff],
                 'degenerate': [n for n, t in zip(names, tau_eff) if t <= 0]}
+    if args.placement_cell:
+        from placement import parameters, crossed_loss
+        if (args.label_smoothing!=.1 or args.pos_power!=.75 or args.weight_mode!='target'
+                or args.pw_scope!='all' or args.loss_control!='standard' or args.caps_control
+                or args.smooth_positives_only or args.neg_pstar_cap or args.attr_pw or args.focal
+                or args.crowd_colors or args.logit_adjust or tct_on):
+            p.error('Crossed cell requires standard uncapped all-image weights, q=.75 and smoothing .1')
+        s1,s0,r1,r0=parameters(np.asarray(pos_weight,dtype=float),args.placement_cell)
+        tau=tct.tau_eff(s1*r1,s1*(1-r1),s0*r0,s0*(1-r0))
+        tct_info.update(placement_cell=args.placement_cell, mass_pos=s1.tolist(),mass_neg=s0.tolist(),
+                        effective_pos=r1.tolist(),effective_neg=r0.tolist(),tau_eff=tau.tolist(),
+                        degenerate=[n for n,t in zip(names,tau) if t<=0])
     caps_neg_t = loss_scale = None
     if args.caps_control:
         w_caps, coef_caps, tau_caps = tct.caps_reference(positive, len(labels))
@@ -1312,7 +1335,16 @@ def main():
         name, mult = item.split('=')
         pos_weight[names.index(name)] *= float(mult)
     pos_weight_t = torch.tensor(pos_weight, dtype=torch.float32, device=device)
+    if args.placement_cell:
+        placement_params=parameters(pos_weight_t,args.placement_cell)
     neg_weight_t = torch.tensor(neg_weight, dtype=torch.float32, device=device)
+    if args.loss_control in ('db_focal', 'two_way', 'asl_grad', 'focal_grad'):
+        from par_losses import db_focal, two_way
+        if args.label_smoothing or args.pos_power or args.focal or args.weight_mode in ('hard','jia'):
+            p.error('Use hard labels, pos-power 0 and no extra weighting for baselines')
+        if args.loss_control == 'db_focal':
+            mask = annotated[domains]
+            db_counts = tuple(torch.as_tensor(a, device=device) for a in ((labels * mask).sum(0), mask.sum(0)))
     annotated_t = torch.tensor(annotated, device=device)
     caps_neg_tt = None if caps_neg_t is None else torch.tensor(caps_neg_t, dtype=torch.float32, device=device)
     loss_scale_t = None if loss_scale is None else torch.tensor(loss_scale, dtype=torch.float32, device=device)
@@ -1397,7 +1429,9 @@ def main():
                 target = torch.where(y > 0.5, target, neg_t.expand_as(y))
             if caps_neg_tt is not None:  # C16
                 target = torch.where(y > 0.5, target, caps_neg_tt.expand_as(y))
-            if args.weight_mode in ('hard', 'jia'):  # K1: weight on the hard label, smoothing does not move tau_eff
+            if args.placement_cell:
+                loss=crossed_loss(logits,y,placement_params)
+            elif args.weight_mode in ('hard', 'jia'):  # K1: weight on the hard label, smoothing does not move tau_eff
                 loss = torch.nn.functional.binary_cross_entropy_with_logits(logits, target, reduction='none')
                 loss = loss * torch.where(y > 0.5, pos_weight_t, neg_weight_t)
             else:
@@ -1406,12 +1440,16 @@ def main():
             if args.loss_control == 'outer':
                 loss = torch.nn.functional.binary_cross_entropy_with_logits(logits, target, reduction='none')
                 loss = loss * torch.where(y > 0.5, pos_weight_t, 1.0)
-            elif args.loss_control == 'asl':
+            elif args.loss_control == 'db_focal':
+                loss = db_focal(logits, y, annotated_t[d], db_counts)
+            elif args.loss_control == 'focal_grad':
+                loss = loss * (1 - torch.sigmoid((2*y-1)*logits.float())).square()
+            elif args.loss_control in ('asl', 'asl_grad'):
                 prob = logits.float().sigmoid()
                 neg = (1 - prob + 0.05).clamp(max=1)
                 # Hard targets, gamma_pos=1, gamma_neg=4, detached focusing factor.
                 pt = torch.where(y > 0.5, prob, neg)
-                loss = -pt.clamp_min(1e-8).log() * (1 - pt.detach()).pow(4 - 3 * y)
+                loss = -pt.clamp_min(1e-8).log() * (1 - (pt.detach() if args.loss_control == 'asl' else pt)).pow(4 - 3 * y)
             elif args.loss_control == 'spa':
                 # Cheng & Vasconcelos CVPR 2024, eq. 16 with (zeta+, k+, b+, zeta-, k-, b-) = (1, 1, 0, 5, 3, 1)
                 z = logits.float()
@@ -1434,7 +1472,11 @@ def main():
                 grad_conc[2] += g2w.max(0).values / g2w.sum(0).clamp(min=1e-30)  # top-1 sample share in batch
                 grad_conc[3] += 1
             step_i += 1
-            loss = (loss * weight).sum() / weight.sum() + args.anchor * anchor + args.lipsum * lipsum
+            if args.loss_control == 'two_way':
+                loss = two_way(logits, y, weight)
+            else:
+                loss = (loss * weight).sum() / weight.sum()
+            loss = loss + args.anchor * anchor + args.lipsum * lipsum
             if args.consistency and not lp:  # C1: second view = flip + brightness/contrast + random erasing (GPU)
                 x2 = x.flip(-1)
                 g = 1 + 0.2 * (torch.rand(len(x), 1, 1, 1, device=device) - 0.5)
@@ -1524,7 +1566,15 @@ def main():
         row = {'epoch': epoch, 'phase': 'lp' if lp else 'ft', 'train_loss': loss_sum / max(seen_n, 1),
                'train_seconds': time.monotonic() - t0}
         if val_loader is not None:
-            probs, truth, doms = predict(ema, val_loader, device)
+            if args.audit_selection:
+                probs, truth, doms, raw = predict(ema, val_loader, device, return_logits=True)
+                score, by_domain = source_map(truth, raw, doms)
+                row.update(source_map=score, source_map_domains=by_domain)
+                if not lp and score > best_map:
+                    best_map, map_epoch = score, epoch
+                    map_state = {k: v.detach().cpu().clone() for k, v in ema.state_dict().items()}
+            else:
+                probs, truth, doms = predict(ema, val_loader, device)
             metrics = challenge_score(truth, probs, doms)
             row.update({k: metrics[k] for k in ('mA', 'Inst_F1', 'Challenge_Avg')})
             if metrics['Challenge_Avg'] > best and not lp:
@@ -1553,6 +1603,15 @@ def main():
               'train_images': len(train_rows), 'best_epoch': best_epoch, 'source_val_best': best,
               'pos_weight_max': float(pos_weight.max()), 'annotated': annotated.tolist(),
               'total_seconds': time.monotonic() - started, 'history': history, 'tct': tct_info}
+    if args.audit_selection:
+        result['selected_epochs'] = {'H': best_epoch, 'map': map_epoch, 'final': history[-1]['epoch']}
+        for selector in ('final', 'map'):
+            if selector == 'map':
+                ema.load_state_dict(map_state)
+            dest = args.output_dir / selector
+            dest.mkdir()
+            save_probe_val(ema, held_loader, size, device, dest / 'probe.npz')
+        del map_state
     finetuned = torch.load(args.output_dir / 'best_ema.pth', map_location='cpu', weights_only=True)  # cpu: H/14 OOMs with a 2nd GPU copy
     if hasattr(ema, 'domain_bias'):
         ema.domain_bias.data.zero_()  # already folded into the head bias by export()

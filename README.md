@@ -89,3 +89,7 @@ P2 chỉ mở thêm seed khi chuyển sang C12all trên source-calibration đạ
 - source_gate.csv ghi điểm nguồn của pilot. per_label.csv và summary.csv ghi điểm đích cùng joint baseline tương ứng. effects.csv ghi các tương phản P1 của khối đủ bốn ô, có thêm EMA gốc khi dùng TCT_EMA. Chỉ diễn giải sau khi đủ tất cả fold và seed cần so sánh. Một seed đủ có 51 cặp nhãn hiếm–miền cho mỗi ô.
 - Đánh giá theo tỷ lệ ảnh được xem trong ba khoảng 0,1–1%, 1–10%, 10–100% và hai mốc 2%, 20%. Loại 5 dòng validation đã xác định theo đúng phiên bản CSV. Không đổi thứ tự hàng. Mã nguồn ở tct3/budget.py và tct3/runner.py.
 - Kiểm tra hội tụ dài trên feature cache, Distribution-Balanced Loss và DINOv3-L là hướng sau. Chưa nằm trong hàng đợi này. Các script trong analysis/ phục vụ thí nghiệm cũ có thể cần thêm dữ liệu riêng.
+
+## Handoff cho C4/C5, C18/C19 và các lượt tiếp theo
+
+Xem [PLACEMENT_HANDOFF.md](PLACEMENT_HANDOFF.md) để chọn scope, cung cấp đầu vào và gộp kết quả từ hai máy.

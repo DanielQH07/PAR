@@ -223,7 +223,7 @@ def finetune(seeds, only=None, epochs=2, bs=int(os.environ.get('COCO_FT_BS', 64)
             torch.manual_seed(s)
             np.random.seed(s)
             model = CLIPVision((224, 224), embed=512)
-            st = torch.load(ROOT / 'weights_own/metaclip_b16/pytorch_model.bin', map_location='cpu', weights_only=True)
+            st = torch.load(Path(os.environ.get('COCO_FT_WEIGHTS', ROOT / 'weights_own/metaclip_b16/pytorch_model.bin')), map_location='cpu', weights_only=True)
             model.load_hf_state({k: v_.float() for k, v_ in st.items()})
             head = torch.nn.Linear(768, y.shape[1])  # post-LN CLS, as the E8 features
             with torch.no_grad():
@@ -237,7 +237,7 @@ def finetune(seeds, only=None, epochs=2, bs=int(os.environ.get('COCO_FT_BS', 64)
             sch = torch.optim.lr_scheduler.OneCycleLR(opt, [lr_bb, lr_head], total_steps=steps, pct_start=0.05)
             for ep in range(epochs):
                 order = np.random.permutation(idx)[: (len(idx) // bs) * bs]
-                dl = DataLoader(ImsAug(ftr[order]), batch_size=bs, num_workers=12, drop_last=True,
+                dl = DataLoader(ImsAug(ftr[order]), batch_size=bs, num_workers=int(os.getenv("COCO_FT_WORKERS", "12")), drop_last=True,
                                 worker_init_fn=functools.partial(_seed_worker, s * 100 + ep * 10))
                 for k, x in enumerate(dl):
                     yy = ytr[order[k * bs:(k + 1) * bs]].cuda()
@@ -256,7 +256,7 @@ def finetune(seeds, only=None, epochs=2, bs=int(os.environ.get('COCO_FT_BS', 64)
             with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
                 for split, files in (('val', lab['f_train'][v][:lim]), ('test', lab['f_test'][:lim])):
                     zs = [head(model(x.cuda())[0]).float().cpu().numpy()
-                          for x in DataLoader(Ims(files), batch_size=2 * bs, num_workers=12)]
+                          for x in DataLoader(Ims(files), batch_size=2 * bs, num_workers=int(os.getenv("COCO_FT_WORKERS", "12")))]
                     out[split] = np.concatenate(zs)
             np.savez(f, val=out['val'], test=out['test'], tau=tct.tau_eff(*coef))
             print(name, s, 'done', flush=True)
