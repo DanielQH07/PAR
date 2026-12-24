@@ -1,12 +1,13 @@
 """Coefficient-mass x effective-target cross. Order: positive mass, negative mass, positive target, negative target."""
 def parameters(w,rule):
-    if rule not in ('C4','C5','C18','C19'):
+    if rule not in ('C4','C5','C18','C19','TargetNeg','TargetPos'):
         raise ValueError(rule)
     one=w*0+1
     pos=.95*w+.05
     neg=.05*w+.95
     s1,s0=(pos,neg) if rule in ('C4','C18') else (w,one)
-    r1,r0=(.95*w/pos,.05*w/neg) if rule in ('C4','C19') else (.95*one,.05*one)
+    r1 = .95*w/pos if rule in ('C4','C19','TargetPos') else .95*one
+    r0 = .05*w/neg if rule in ('C4','C19','TargetNeg') else .05*one
     return s1,s0,r1,r0
 
 

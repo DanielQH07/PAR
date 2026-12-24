@@ -992,7 +992,7 @@ def main():
     p.add_argument('--log-grad-rms', type=int, default=0, metavar='N',
                    help='every N steps accumulate the RMS of dloss/dlogit per attribute, positives and negatives apart')
     p.add_argument('--reinit-head', action='store_true', help='K7 cRT: re-initialise the head after --init-from')
-    p.add_argument('--placement-cell',choices=['C18','C19'])
+    p.add_argument('--placement-cell',choices=['C18','C19','TargetNeg','TargetPos'])
     p.add_argument('--audit-selection', action='store_true')
     args = p.parse_args()
     if args.audit_selection:

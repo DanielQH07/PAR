@@ -26,3 +26,17 @@ for r in p:
             torch.testing.assert_close(p[r][i],p[first if i<2 else second][i])
         torch.testing.assert_close(torch.autograd.grad(loss.sum(),z)[0],torch.where(y.bool(),s1,s0)*(z.sigmoid()-torch.where(y.bool(),r1,r0)))
 print('All four cells passed loss/gradient and factor checks')
+
+for rule, pos_ref, neg_ref in [('TargetNeg', 'C5', 'C19'), ('TargetPos', 'C19', 'C5')]:
+    s1, s0, r1, r0 = parameters(w, rule)
+    torch.testing.assert_close(s1, p['C5'][0])
+    torch.testing.assert_close(s0, p['C5'][1])
+    torch.testing.assert_close(r1, p[pos_ref][2])
+    torch.testing.assert_close(r0, p[neg_ref][3])
+    loss = crossed_loss(z,y,(s1,s0,r1,r0))
+    expected = torch.where(y.bool(),s1,s0)*(z.sigmoid()-torch.where(y.bool(),r1,r0))
+    torch.testing.assert_close(torch.autograd.grad(loss.sum(),z)[0],expected)
+unit = torch.ones_like(w)
+for rule in ('C4', 'C5'):
+    torch.testing.assert_close(crossed_loss(z,y,parameters(unit,rule)), bce(z,t,reduction='none'))
+print('Single-target swaps and q=0 loss identity verified')

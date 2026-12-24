@@ -93,3 +93,7 @@ P2 chỉ mở thêm seed khi chuyển sang C12all trên source-calibration đạ
 ## Handoff cho C4/C5, C18/C19 và các lượt tiếp theo
 
 Xem [PLACEMENT_HANDOFF.md](PLACEMENT_HANDOFF.md) để chọn scope, cung cấp đầu vào và gộp kết quả từ hai máy.
+
+## IJCAI reviewer follow-up
+
+See [REVIEWER33.md](REVIEWER33.md) for the dedicated 33-run queue.

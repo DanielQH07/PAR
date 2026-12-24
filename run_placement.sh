@@ -10,6 +10,10 @@ placement_python="${PLACEMENT_PYTHON:-$PLACEMENT_DATA/.venv/bin/python}"
 mkdir -p "$PLACEMENT_OUT"
 setsid "$placement_python" -u placement_queue.py "$@" >>"$PLACEMENT_OUT/queue.log" 2>&1 </dev/null &
 pid=$!
+watch_path="$PLACEMENT_OUT/.."
+if [[ "${1:-}" == --scope && "${2:-}" == reviewer33 ]]; then
+    watch_path="$PLACEMENT_OUT"
+fi
 echo "$pid"
-setsid "$placement_python" placement_watch.py "$pid" "$PLACEMENT_OUT/.." >>"$PLACEMENT_OUT/watch.log" 2>&1 </dev/null &
+setsid "$placement_python" placement_watch.py "$pid" "$watch_path" >>"$PLACEMENT_OUT/watch.log" 2>&1 </dev/null &
 wait "$pid"
