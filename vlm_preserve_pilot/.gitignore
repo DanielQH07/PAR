@@ -1,0 +1,16 @@
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.safetensors
+*.npy
+*.npz
+*.h5
+*.tar
+*.tar.gz
+caches/
+checkpoints/
+raw_logits/
+*.log
+__pycache__/
+*.tmp

@@ -1,0 +1,562 @@
+{
+  "Age-Young": [
+    [
+      "a photo of a young pedestrian.",
+      "a full body photograph of a young pedestrian.",
+      "a street camera view of a young pedestrian.",
+      "a street scene showing a young pedestrian."
+    ],
+    [
+      "a photo of a middle aged or elderly pedestrian.",
+      "a full body photograph of a middle aged or elderly pedestrian.",
+      "a street camera view of a middle aged or elderly pedestrian.",
+      "a street scene showing a middle aged or elderly pedestrian."
+    ]
+  ],
+  "Age-Adult": [
+    [
+      "a photo of a middle aged adult pedestrian.",
+      "a full body photograph of a middle aged adult pedestrian.",
+      "a street camera view of a middle aged adult pedestrian.",
+      "a street scene showing a middle aged adult pedestrian."
+    ],
+    [
+      "a photo of a child or an elderly pedestrian.",
+      "a full body photograph of a child or an elderly pedestrian.",
+      "a street camera view of a child or an elderly pedestrian.",
+      "a street scene showing a child or an elderly pedestrian."
+    ]
+  ],
+  "Age-Old": [
+    [
+      "a photo of an elderly pedestrian.",
+      "a full body photograph of an elderly pedestrian.",
+      "a street camera view of an elderly pedestrian.",
+      "a street scene showing an elderly pedestrian."
+    ],
+    [
+      "a photo of a young adult pedestrian.",
+      "a full body photograph of a young adult pedestrian.",
+      "a street camera view of a young adult pedestrian.",
+      "a street scene showing a young adult pedestrian."
+    ]
+  ],
+  "Gender-Female": [
+    [
+      "a photo of a woman walking.",
+      "a full body photograph of a woman walking.",
+      "a street camera view of a woman walking.",
+      "a street scene showing a woman walking."
+    ],
+    [
+      "a photo of a man walking.",
+      "a full body photograph of a man walking.",
+      "a street camera view of a man walking.",
+      "a street scene showing a man walking."
+    ]
+  ],
+  "Hair-Length-Short": [
+    [
+      "a photo of a person with short hair.",
+      "a full body photograph of a person with short hair.",
+      "a street camera view of a person with short hair.",
+      "a street scene showing a person with short hair."
+    ],
+    [
+      "a photo of a person with long hair.",
+      "a full body photograph of a person with long hair.",
+      "a street camera view of a person with long hair.",
+      "a street scene showing a person with long hair."
+    ]
+  ],
+  "Hair-Length-Long": [
+    [
+      "a photo of a person with long hair.",
+      "a full body photograph of a person with long hair.",
+      "a street camera view of a person with long hair.",
+      "a street scene showing a person with long hair."
+    ],
+    [
+      "a photo of a person with short hair.",
+      "a full body photograph of a person with short hair.",
+      "a street camera view of a person with short hair.",
+      "a street scene showing a person with short hair."
+    ]
+  ],
+  "Hair-Length-Bald": [
+    [
+      "a photo of a bald person.",
+      "a full body photograph of a bald person.",
+      "a street camera view of a bald person.",
+      "a street scene showing a bald person."
+    ],
+    [
+      "a photo of a person with visible hair.",
+      "a full body photograph of a person with visible hair.",
+      "a street camera view of a person with visible hair.",
+      "a street scene showing a person with visible hair."
+    ]
+  ],
+  "UpperBody-Length-Short": [
+    [
+      "a photo of a pedestrian wearing short sleeves.",
+      "a full body photograph of a pedestrian wearing short sleeves.",
+      "a street camera view of a pedestrian wearing short sleeves.",
+      "a street scene showing a pedestrian wearing short sleeves."
+    ],
+    [
+      "a photo of a pedestrian wearing long sleeves.",
+      "a full body photograph of a pedestrian wearing long sleeves.",
+      "a street camera view of a pedestrian wearing long sleeves.",
+      "a street scene showing a pedestrian wearing long sleeves."
+    ]
+  ],
+  "UpperBody-Color-Black": [
+    [
+      "a photo of a pedestrian wearing black shirt.",
+      "a full body photograph of a pedestrian wearing black shirt.",
+      "a street camera view of a pedestrian wearing black shirt.",
+      "a street scene showing a pedestrian wearing black shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing shirt of a color other than black.",
+      "a full body photograph of a pedestrian wearing shirt of a color other than black.",
+      "a street camera view of a pedestrian wearing shirt of a color other than black.",
+      "a street scene showing a pedestrian wearing shirt of a color other than black."
+    ]
+  ],
+  "UpperBody-Color-Blue": [
+    [
+      "a photo of a pedestrian wearing blue shirt.",
+      "a full body photograph of a pedestrian wearing blue shirt.",
+      "a street camera view of a pedestrian wearing blue shirt.",
+      "a street scene showing a pedestrian wearing blue shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing shirt of a color other than blue.",
+      "a full body photograph of a pedestrian wearing shirt of a color other than blue.",
+      "a street camera view of a pedestrian wearing shirt of a color other than blue.",
+      "a street scene showing a pedestrian wearing shirt of a color other than blue."
+    ]
+  ],
+  "UpperBody-Color-Brown": [
+    [
+      "a photo of a pedestrian wearing brown shirt.",
+      "a full body photograph of a pedestrian wearing brown shirt.",
+      "a street camera view of a pedestrian wearing brown shirt.",
+      "a street scene showing a pedestrian wearing brown shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing shirt of a color other than brown.",
+      "a full body photograph of a pedestrian wearing shirt of a color other than brown.",
+      "a street camera view of a pedestrian wearing shirt of a color other than brown.",
+      "a street scene showing a pedestrian wearing shirt of a color other than brown."
+    ]
+  ],
+  "UpperBody-Color-Green": [
+    [
+      "a photo of a pedestrian wearing green shirt.",
+      "a full body photograph of a pedestrian wearing green shirt.",
+      "a street camera view of a pedestrian wearing green shirt.",
+      "a street scene showing a pedestrian wearing green shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing shirt of a color other than green.",
+      "a full body photograph of a pedestrian wearing shirt of a color other than green.",
+      "a street camera view of a pedestrian wearing shirt of a color other than green.",
+      "a street scene showing a pedestrian wearing shirt of a color other than green."
+    ]
+  ],
+  "UpperBody-Color-Grey": [
+    [
+      "a photo of a pedestrian wearing grey shirt.",
+      "a full body photograph of a pedestrian wearing grey shirt.",
+      "a street camera view of a pedestrian wearing grey shirt.",
+      "a street scene showing a pedestrian wearing grey shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing shirt of a color other than grey.",
+      "a full body photograph of a pedestrian wearing shirt of a color other than grey.",
+      "a street camera view of a pedestrian wearing shirt of a color other than grey.",
+      "a street scene showing a pedestrian wearing shirt of a color other than grey."
+    ]
+  ],
+  "UpperBody-Color-Orange": [
+    [
+      "a photo of a pedestrian wearing orange shirt.",
+      "a full body photograph of a pedestrian wearing orange shirt.",
+      "a street camera view of a pedestrian wearing orange shirt.",
+      "a street scene showing a pedestrian wearing orange shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing shirt of a color other than orange.",
+      "a full body photograph of a pedestrian wearing shirt of a color other than orange.",
+      "a street camera view of a pedestrian wearing shirt of a color other than orange.",
+      "a street scene showing a pedestrian wearing shirt of a color other than orange."
+    ]
+  ],
+  "UpperBody-Color-Pink": [
+    [
+      "a photo of a pedestrian wearing pink shirt.",
+      "a full body photograph of a pedestrian wearing pink shirt.",
+      "a street camera view of a pedestrian wearing pink shirt.",
+      "a street scene showing a pedestrian wearing pink shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing shirt of a color other than pink.",
+      "a full body photograph of a pedestrian wearing shirt of a color other than pink.",
+      "a street camera view of a pedestrian wearing shirt of a color other than pink.",
+      "a street scene showing a pedestrian wearing shirt of a color other than pink."
+    ]
+  ],
+  "UpperBody-Color-Purple": [
+    [
+      "a photo of a pedestrian wearing purple shirt.",
+      "a full body photograph of a pedestrian wearing purple shirt.",
+      "a street camera view of a pedestrian wearing purple shirt.",
+      "a street scene showing a pedestrian wearing purple shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing shirt of a color other than purple.",
+      "a full body photograph of a pedestrian wearing shirt of a color other than purple.",
+      "a street camera view of a pedestrian wearing shirt of a color other than purple.",
+      "a street scene showing a pedestrian wearing shirt of a color other than purple."
+    ]
+  ],
+  "UpperBody-Color-Red": [
+    [
+      "a photo of a pedestrian wearing red shirt.",
+      "a full body photograph of a pedestrian wearing red shirt.",
+      "a street camera view of a pedestrian wearing red shirt.",
+      "a street scene showing a pedestrian wearing red shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing shirt of a color other than red.",
+      "a full body photograph of a pedestrian wearing shirt of a color other than red.",
+      "a street camera view of a pedestrian wearing shirt of a color other than red.",
+      "a street scene showing a pedestrian wearing shirt of a color other than red."
+    ]
+  ],
+  "UpperBody-Color-White": [
+    [
+      "a photo of a pedestrian wearing white shirt.",
+      "a full body photograph of a pedestrian wearing white shirt.",
+      "a street camera view of a pedestrian wearing white shirt.",
+      "a street scene showing a pedestrian wearing white shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing shirt of a color other than white.",
+      "a full body photograph of a pedestrian wearing shirt of a color other than white.",
+      "a street camera view of a pedestrian wearing shirt of a color other than white.",
+      "a street scene showing a pedestrian wearing shirt of a color other than white."
+    ]
+  ],
+  "UpperBody-Color-Yellow": [
+    [
+      "a photo of a pedestrian wearing yellow shirt.",
+      "a full body photograph of a pedestrian wearing yellow shirt.",
+      "a street camera view of a pedestrian wearing yellow shirt.",
+      "a street scene showing a pedestrian wearing yellow shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing shirt of a color other than yellow.",
+      "a full body photograph of a pedestrian wearing shirt of a color other than yellow.",
+      "a street camera view of a pedestrian wearing shirt of a color other than yellow.",
+      "a street scene showing a pedestrian wearing shirt of a color other than yellow."
+    ]
+  ],
+  "UpperBody-Color-Other": [
+    [
+      "a photo of a pedestrian wearing patterned multicolored shirt.",
+      "a full body photograph of a pedestrian wearing patterned multicolored shirt.",
+      "a street camera view of a pedestrian wearing patterned multicolored shirt.",
+      "a street scene showing a pedestrian wearing patterned multicolored shirt."
+    ],
+    [
+      "a photo of a pedestrian wearing solid color shirt.",
+      "a full body photograph of a pedestrian wearing solid color shirt.",
+      "a street camera view of a pedestrian wearing solid color shirt.",
+      "a street scene showing a pedestrian wearing solid color shirt."
+    ]
+  ],
+  "LowerBody-Length-Short": [
+    [
+      "a photo of a person with bare lower legs wearing shorts or a short skirt.",
+      "a full body photograph of a person with bare lower legs wearing shorts or a short skirt.",
+      "a street camera view of a person with bare lower legs wearing shorts or a short skirt.",
+      "a street scene showing a person with bare lower legs wearing shorts or a short skirt."
+    ],
+    [
+      "a photo of a person with long pants or a long skirt.",
+      "a full body photograph of a person with long pants or a long skirt.",
+      "a street camera view of a person with long pants or a long skirt.",
+      "a street scene showing a person with long pants or a long skirt."
+    ]
+  ],
+  "LowerBody-Color-Black": [
+    [
+      "a photo of a pedestrian wearing black pants.",
+      "a full body photograph of a pedestrian wearing black pants.",
+      "a street camera view of a pedestrian wearing black pants.",
+      "a street scene showing a pedestrian wearing black pants."
+    ],
+    [
+      "a photo of a pedestrian wearing pants of a color other than black.",
+      "a full body photograph of a pedestrian wearing pants of a color other than black.",
+      "a street camera view of a pedestrian wearing pants of a color other than black.",
+      "a street scene showing a pedestrian wearing pants of a color other than black."
+    ]
+  ],
+  "LowerBody-Color-Blue": [
+    [
+      "a photo of a pedestrian wearing blue pants.",
+      "a full body photograph of a pedestrian wearing blue pants.",
+      "a street camera view of a pedestrian wearing blue pants.",
+      "a street scene showing a pedestrian wearing blue pants."
+    ],
+    [
+      "a photo of a pedestrian wearing pants of a color other than blue.",
+      "a full body photograph of a pedestrian wearing pants of a color other than blue.",
+      "a street camera view of a pedestrian wearing pants of a color other than blue.",
+      "a street scene showing a pedestrian wearing pants of a color other than blue."
+    ]
+  ],
+  "LowerBody-Color-Brown": [
+    [
+      "a photo of a pedestrian wearing brown pants.",
+      "a full body photograph of a pedestrian wearing brown pants.",
+      "a street camera view of a pedestrian wearing brown pants.",
+      "a street scene showing a pedestrian wearing brown pants."
+    ],
+    [
+      "a photo of a pedestrian wearing pants of a color other than brown.",
+      "a full body photograph of a pedestrian wearing pants of a color other than brown.",
+      "a street camera view of a pedestrian wearing pants of a color other than brown.",
+      "a street scene showing a pedestrian wearing pants of a color other than brown."
+    ]
+  ],
+  "LowerBody-Color-Green": [
+    [
+      "a photo of a pedestrian wearing green pants.",
+      "a full body photograph of a pedestrian wearing green pants.",
+      "a street camera view of a pedestrian wearing green pants.",
+      "a street scene showing a pedestrian wearing green pants."
+    ],
+    [
+      "a photo of a pedestrian wearing pants of a color other than green.",
+      "a full body photograph of a pedestrian wearing pants of a color other than green.",
+      "a street camera view of a pedestrian wearing pants of a color other than green.",
+      "a street scene showing a pedestrian wearing pants of a color other than green."
+    ]
+  ],
+  "LowerBody-Color-Grey": [
+    [
+      "a photo of a pedestrian wearing grey pants.",
+      "a full body photograph of a pedestrian wearing grey pants.",
+      "a street camera view of a pedestrian wearing grey pants.",
+      "a street scene showing a pedestrian wearing grey pants."
+    ],
+    [
+      "a photo of a pedestrian wearing pants of a color other than grey.",
+      "a full body photograph of a pedestrian wearing pants of a color other than grey.",
+      "a street camera view of a pedestrian wearing pants of a color other than grey.",
+      "a street scene showing a pedestrian wearing pants of a color other than grey."
+    ]
+  ],
+  "LowerBody-Color-Orange": [
+    [
+      "a photo of a pedestrian wearing orange pants.",
+      "a full body photograph of a pedestrian wearing orange pants.",
+      "a street camera view of a pedestrian wearing orange pants.",
+      "a street scene showing a pedestrian wearing orange pants."
+    ],
+    [
+      "a photo of a pedestrian wearing pants of a color other than orange.",
+      "a full body photograph of a pedestrian wearing pants of a color other than orange.",
+      "a street camera view of a pedestrian wearing pants of a color other than orange.",
+      "a street scene showing a pedestrian wearing pants of a color other than orange."
+    ]
+  ],
+  "LowerBody-Color-Pink": [
+    [
+      "a photo of a pedestrian wearing pink pants.",
+      "a full body photograph of a pedestrian wearing pink pants.",
+      "a street camera view of a pedestrian wearing pink pants.",
+      "a street scene showing a pedestrian wearing pink pants."
+    ],
+    [
+      "a photo of a pedestrian wearing pants of a color other than pink.",
+      "a full body photograph of a pedestrian wearing pants of a color other than pink.",
+      "a street camera view of a pedestrian wearing pants of a color other than pink.",
+      "a street scene showing a pedestrian wearing pants of a color other than pink."
+    ]
+  ],
+  "LowerBody-Color-Purple": [
+    [
+      "a photo of a pedestrian wearing purple pants.",
+      "a full body photograph of a pedestrian wearing purple pants.",
+      "a street camera view of a pedestrian wearing purple pants.",
+      "a street scene showing a pedestrian wearing purple pants."
+    ],
+    [
+      "a photo of a pedestrian wearing pants of a color other than purple.",
+      "a full body photograph of a pedestrian wearing pants of a color other than purple.",
+      "a street camera view of a pedestrian wearing pants of a color other than purple.",
+      "a street scene showing a pedestrian wearing pants of a color other than purple."
+    ]
+  ],
+  "LowerBody-Color-Red": [
+    [
+      "a photo of a pedestrian wearing red pants.",
+      "a full body photograph of a pedestrian wearing red pants.",
+      "a street camera view of a pedestrian wearing red pants.",
+      "a street scene showing a pedestrian wearing red pants."
+    ],
+    [
+      "a photo of a pedestrian wearing pants of a color other than red.",
+      "a full body photograph of a pedestrian wearing pants of a color other than red.",
+      "a street camera view of a pedestrian wearing pants of a color other than red.",
+      "a street scene showing a pedestrian wearing pants of a color other than red."
+    ]
+  ],
+  "LowerBody-Color-White": [
+    [
+      "a photo of a pedestrian wearing white pants.",
+      "a full body photograph of a pedestrian wearing white pants.",
+      "a street camera view of a pedestrian wearing white pants.",
+      "a street scene showing a pedestrian wearing white pants."
+    ],
+    [
+      "a photo of a pedestrian wearing pants of a color other than white.",
+      "a full body photograph of a pedestrian wearing pants of a color other than white.",
+      "a street camera view of a pedestrian wearing pants of a color other than white.",
+      "a street scene showing a pedestrian wearing pants of a color other than white."
+    ]
+  ],
+  "LowerBody-Color-Yellow": [
+    [
+      "a photo of a pedestrian wearing yellow pants.",
+      "a full body photograph of a pedestrian wearing yellow pants.",
+      "a street camera view of a pedestrian wearing yellow pants.",
+      "a street scene showing a pedestrian wearing yellow pants."
+    ],
+    [
+      "a photo of a pedestrian wearing pants of a color other than yellow.",
+      "a full body photograph of a pedestrian wearing pants of a color other than yellow.",
+      "a street camera view of a pedestrian wearing pants of a color other than yellow.",
+      "a street scene showing a pedestrian wearing pants of a color other than yellow."
+    ]
+  ],
+  "LowerBody-Color-Other": [
+    [
+      "a photo of a pedestrian wearing patterned multicolored pants.",
+      "a full body photograph of a pedestrian wearing patterned multicolored pants.",
+      "a street camera view of a pedestrian wearing patterned multicolored pants.",
+      "a street scene showing a pedestrian wearing patterned multicolored pants."
+    ],
+    [
+      "a photo of a pedestrian wearing solid color pants.",
+      "a full body photograph of a pedestrian wearing solid color pants.",
+      "a street camera view of a pedestrian wearing solid color pants.",
+      "a street scene showing a pedestrian wearing solid color pants."
+    ]
+  ],
+  "LowerBody-Type-Trousers&Shorts": [
+    [
+      "a photo of a person wearing trousers or shorts.",
+      "a full body photograph of a person wearing trousers or shorts.",
+      "a street camera view of a person wearing trousers or shorts.",
+      "a street scene showing a person wearing trousers or shorts."
+    ],
+    [
+      "a photo of a person in a skirt or dress.",
+      "a full body photograph of a person in a skirt or dress.",
+      "a street camera view of a person in a skirt or dress.",
+      "a street scene showing a person in a skirt or dress."
+    ]
+  ],
+  "LowerBody-Type-Skirt&Dress": [
+    [
+      "a photo of a person in a skirt or dress.",
+      "a full body photograph of a person in a skirt or dress.",
+      "a street camera view of a person in a skirt or dress.",
+      "a street scene showing a person in a skirt or dress."
+    ],
+    [
+      "a photo of a person wearing trousers or shorts.",
+      "a full body photograph of a person wearing trousers or shorts.",
+      "a street camera view of a person wearing trousers or shorts.",
+      "a street scene showing a person wearing trousers or shorts."
+    ]
+  ],
+  "Accessory-Backpack": [
+    [
+      "a photo of a pedestrian wearing a backpack.",
+      "a full body photograph of a pedestrian wearing a backpack.",
+      "a street camera view of a pedestrian wearing a backpack.",
+      "a street scene showing a pedestrian wearing a backpack."
+    ],
+    [
+      "a photo of a pedestrian with no backpack.",
+      "a full body photograph of a pedestrian with no backpack.",
+      "a street camera view of a pedestrian with no backpack.",
+      "a street scene showing a pedestrian with no backpack."
+    ]
+  ],
+  "Accessory-Bag": [
+    [
+      "a photo of a pedestrian carrying a handbag or shoulder bag.",
+      "a full body photograph of a pedestrian carrying a handbag or shoulder bag.",
+      "a street camera view of a pedestrian carrying a handbag or shoulder bag.",
+      "a street scene showing a pedestrian carrying a handbag or shoulder bag."
+    ],
+    [
+      "a photo of a pedestrian without a bag.",
+      "a full body photograph of a pedestrian without a bag.",
+      "a street camera view of a pedestrian without a bag.",
+      "a street scene showing a pedestrian without a bag."
+    ]
+  ],
+  "Accessory-Glasses-Normal": [
+    [
+      "a photo of a person wearing clear eyeglasses.",
+      "a full body photograph of a person wearing clear eyeglasses.",
+      "a street camera view of a person wearing clear eyeglasses.",
+      "a street scene showing a person wearing clear eyeglasses."
+    ],
+    [
+      "a photo of a person without eyeglasses.",
+      "a full body photograph of a person without eyeglasses.",
+      "a street camera view of a person without eyeglasses.",
+      "a street scene showing a person without eyeglasses."
+    ]
+  ],
+  "Accessory-Glasses-Sun": [
+    [
+      "a photo of a person wearing dark sunglasses.",
+      "a full body photograph of a person wearing dark sunglasses.",
+      "a street camera view of a person wearing dark sunglasses.",
+      "a street scene showing a person wearing dark sunglasses."
+    ],
+    [
+      "a photo of a person without sunglasses.",
+      "a full body photograph of a person without sunglasses.",
+      "a street camera view of a person without sunglasses.",
+      "a street scene showing a person without sunglasses."
+    ]
+  ],
+  "Accessory-Hat": [
+    [
+      "a photo of a person wearing a hat or cap.",
+      "a full body photograph of a person wearing a hat or cap.",
+      "a street camera view of a person wearing a hat or cap.",
+      "a street scene showing a person wearing a hat or cap."
+    ],
+    [
+      "a photo of a person with an uncovered head.",
+      "a full body photograph of a person with an uncovered head.",
+      "a street camera view of a person with an uncovered head.",
+      "a street scene showing a person with an uncovered head."
+    ]
+  ]
+}
