@@ -4,6 +4,8 @@ Does fine-tuning MetaCLIP-B/16 on imbalanced multi-label data erode image–text
 
 ## Server 2 · MS-COCO 2017 · Exp 4
 
+If COCO is missing, run `bash download_coco.sh /data/coco` from this directory. The script downloads the three official COCO archives via HTTPS from the COCO S3 bucket, resumes interrupted downloads, checks SHA-256 against the archives from Server 1, and verifies image filenames and category IDs against the annotations. Allow about 40 GB for the archives and extracted data, plus space for checkpoints and feature caches. No Hugging Face token is required for COCO.
+
 From the repository root on a CUDA BF16 machine with PyTorch, Python 3.11+, numpy, pandas, scipy, scikit-learn, matplotlib, Pillow, easydict, transformers and ftfy installed, run
 
 ```bash
