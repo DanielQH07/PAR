@@ -109,6 +109,7 @@ def score(coco):
                 np.testing.assert_allclose(samples[:, 0], a[idx], atol=1e-8)
                 for key, subset in [("RareAP", r), ("CommonAP", c), ("mAP", idx)]:
                     boot[m, key] = samples[np.isin(idx, subset)].mean(0)
+                boot[m, "RareMinusCommon"] = boot[m, "RareAP"] - boot[m, "CommonAP"]
             for j, name in enumerate(d.names):
                 details.append(
                     dict(
@@ -205,6 +206,28 @@ def report(out, tags, df, audit, coco):
         "Seed 605. Source-only selection. Scores in percentage points. Diagnostics in scores.csv. See paired_ci.csv for paired 95% AP intervals.",
         "",
     ]
+    ci = pd.read_csv(out / "paired_ci.csv")
+    lines.extend(
+        [
+            "## Paired contrasts",
+            "",
+            "The forgetting contrast is ΔZS Rare AP minus ΔZS Common AP. A negative value means a less favorable change on rare labels. Check absolute changes for actual loss of alignment. The preservation contrast compares source-selected gated fusion to the original head.",
+            "",
+            "|Model|Domain|ΔZS rare − common [95% CI]|Gated ΔRare AP [95% CI]|Gated ΔmAP [95% CI]|",
+            "|---|---|---|---|---|",
+        ]
+    )
+    for (tag, f), part in ci.groupby(["model", "domain"], sort=False):
+        gate = "Gated-" + (tag if coco else "C7")
+
+        def cell(method, metric):
+            row = part[(part.method == method) & (part.metric == metric)].iloc[0]
+            return f"{row.delta:+.2f} [{row.low:+.2f}, {row.high:+.2f}]"
+
+        lines.append(
+            f"|{tag}|{f}|{cell('ZS-FT','RareMinusCommon')}|{cell(gate,'RareAP')}|{cell(gate,'mAP')}|"
+        )
+    lines += ["", "## Prevalence and alignment", ""]
     fig, axes = plt.subplots(
         len(tags), 1, figsize=(7, len(tags) * 3), squeeze=False, layout="constrained"
     )
@@ -228,6 +251,8 @@ def report(out, tags, df, audit, coco):
     fig.savefig(out / "fig1_forgetting_vs_prevalence.pdf")
     selected = df[~df.method.str.contains(r"-\d+$")]
     lines += [
+        "",
+        "## Source-selected scores",
         "",
         "|Model|Domain|Method|mAP|Common|Rare|Early|Middle|Late|mA|F1|H|mA tuned|F1 tuned|H tuned|",
         "|---|" + "---|" * 14,
