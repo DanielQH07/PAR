@@ -1,0 +1,18 @@
+["$HOME/PAR/.venv/bin/python", "-u", "$HOME/PAR-reviewer33/src/train.py", "--train-csv", "$HOME/PAR/ann/train/gt.csv", "--val-csv", "$HOME/PAR/ann/val/gt.csv", "--image-root", "$HOME/PAR/images", "--output-dir", "$HOME/baseline_runs/reviewer33/b16_607_Market1501_TargetPos", "--held-out-domain", "Market1501", "--arch", "b16", "--weights", "$HOME/PAR/weights_own/metaclip_b16", "--size", "256", "128", "--llrd", "0.8", "--workers", "2", "--cuda-allocator-gb", "16", "--unfreeze", "12", "--ft-samples", "180000", "--epochs", "3", "--lp-epochs", "1", "--seed", "607", "--audit-selection", "--label-smoothing", "0.1", "--pos-power", "0.75", "--weight-mode", "target", "--pw-scope", "all", "--placement-cell", "TargetPos"]
+device cuda
+ft-samples 180000 -> 2 fine-tuning epochs of 87669 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.5524027581368162, "train_seconds": 85.65831164619885, "source_map": 0.5049634827067715, "source_map_domains": {"PA100k": 0.513142257061975, "PETA": 0.49678470835156785}, "mA": 0.7902091096341137, "Inst_F1": 0.7078626057268776, "Challenge_Avg": 0.7466881979837413}
+{"epoch": 2, "phase": "ft", "train_loss": 0.39375598744983825, "train_seconds": 109.71365505387075, "source_map": 0.7048955070735927, "source_map_domains": {"PA100k": 0.6891245141884534, "PETA": 0.7206664999587321}, "mA": 0.8889266951066515, "Inst_F1": 0.805655270170963, "Challenge_Avg": 0.8452367278776665}
+{"epoch": 3, "phase": "ft", "train_loss": 0.33315156100874316, "train_seconds": 112.5670508488547, "source_map": 0.759271077970078, "source_map_domains": {"PA100k": 0.725769896939266, "PETA": 0.79277225900089}, "mA": 0.9013505654017929, "Inst_F1": 0.8420563232429532, "Challenge_Avg": 0.8706914829658332}
+---
+fold:             Market1501
+heldout_cc:       0.849547
+heldout_raw:      0.847440
+heldout_robust:   0.849547   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.852207
+inst_f1_cc:       0.846905
+inst_prec_cc:     0.825807
+inst_rec_cc:      0.869108
+pred_pos_img:     8.390
+true_pos_img:     7.744
+fold_seconds:     356

@@ -1,0 +1,57 @@
+Thu Dec 24 08:50:00 2026 start 1 33 b16_605_PA100k_SmoothBCE 2
+Thu Dec 24 09:01:56 2026 validated 1 33 b16_605_PA100k_SmoothBCE
+Stopped at requested run limit
+Thu Dec 24 22:32:29 2026 validated 1 33 b16_605_PA100k_SmoothBCE
+Thu Dec 24 22:32:29 2026 start 2 33 b16_605_Market1501_SmoothBCE 2
+Thu Dec 24 22:50:22 2026 validated 2 33 b16_605_Market1501_SmoothBCE
+Thu Dec 24 22:50:22 2026 start 3 33 b16_605_PETA_SmoothBCE 2
+Thu Dec 24 22:59:37 2026 validated 3 33 b16_605_PETA_SmoothBCE
+Thu Dec 24 22:59:37 2026 start 4 33 b16_606_PA100k_SmoothBCE 2
+Thu Dec 24 23:09:36 2026 validated 4 33 b16_606_PA100k_SmoothBCE
+Thu Dec 24 23:09:36 2026 start 5 33 b16_606_Market1501_SmoothBCE 2
+Thu Dec 24 23:17:14 2026 validated 5 33 b16_606_Market1501_SmoothBCE
+Thu Dec 24 23:17:14 2026 start 6 33 b16_606_PETA_SmoothBCE 2
+Thu Dec 24 23:25:10 2026 validated 6 33 b16_606_PETA_SmoothBCE
+Thu Dec 24 23:25:10 2026 start 7 33 b16_607_PA100k_SmoothBCE 2
+Thu Dec 24 23:35:08 2026 validated 7 33 b16_607_PA100k_SmoothBCE
+Thu Dec 24 23:35:08 2026 start 8 33 b16_607_Market1501_SmoothBCE 2
+Thu Dec 24 23:42:38 2026 validated 8 33 b16_607_Market1501_SmoothBCE
+Thu Dec 24 23:42:38 2026 start 9 33 b16_607_PETA_SmoothBCE 2
+Thu Dec 24 23:50:23 2026 validated 9 33 b16_607_PETA_SmoothBCE
+Thu Dec 24 23:50:23 2026 start 16 33 b16_605_PA100k_TargetNeg 2
+Fri Dec 25 00:01:16 2026 validated 16 33 b16_605_PA100k_TargetNeg
+Fri Dec 25 00:01:16 2026 start 17 33 b16_605_PA100k_TargetPos 2
+Fri Dec 25 00:11:25 2026 validated 17 33 b16_605_PA100k_TargetPos
+Fri Dec 25 00:11:25 2026 start 18 33 b16_605_Market1501_TargetNeg 2
+Fri Dec 25 00:23:36 2026 validated 18 33 b16_605_Market1501_TargetNeg
+Fri Dec 25 00:23:36 2026 start 19 33 b16_605_Market1501_TargetPos 2
+Fri Dec 25 00:32:11 2026 validated 19 33 b16_605_Market1501_TargetPos
+Fri Dec 25 00:32:11 2026 start 20 33 b16_605_PETA_TargetNeg 2
+Fri Dec 25 00:41:03 2026 validated 20 33 b16_605_PETA_TargetNeg
+Fri Dec 25 00:41:03 2026 start 21 33 b16_605_PETA_TargetPos 2
+Fri Dec 25 00:49:26 2026 validated 21 33 b16_605_PETA_TargetPos
+Fri Dec 25 00:49:26 2026 start 22 33 b16_606_PA100k_TargetNeg 2
+Fri Dec 25 01:00:00 2026 validated 22 33 b16_606_PA100k_TargetNeg
+Fri Dec 25 01:00:00 2026 start 23 33 b16_606_PA100k_TargetPos 2
+Fri Dec 25 01:10:21 2026 validated 23 33 b16_606_PA100k_TargetPos
+Fri Dec 25 01:10:21 2026 start 24 33 b16_606_Market1501_TargetNeg 2
+Fri Dec 25 01:18:16 2026 validated 24 33 b16_606_Market1501_TargetNeg
+Fri Dec 25 01:18:16 2026 start 25 33 b16_606_Market1501_TargetPos 2
+Fri Dec 25 01:26:05 2026 validated 25 33 b16_606_Market1501_TargetPos
+Fri Dec 25 01:26:05 2026 start 26 33 b16_606_PETA_TargetNeg 2
+Fri Dec 25 01:34:30 2026 validated 26 33 b16_606_PETA_TargetNeg
+Fri Dec 25 01:34:30 2026 start 27 33 b16_606_PETA_TargetPos 2
+Fri Dec 25 01:42:46 2026 validated 27 33 b16_606_PETA_TargetPos
+Fri Dec 25 01:42:46 2026 start 28 33 b16_607_PA100k_TargetNeg 2
+Fri Dec 25 01:52:13 2026 validated 28 33 b16_607_PA100k_TargetNeg
+Fri Dec 25 01:52:13 2026 start 29 33 b16_607_PA100k_TargetPos 2
+Fri Dec 25 02:02:20 2026 validated 29 33 b16_607_PA100k_TargetPos
+Fri Dec 25 02:02:20 2026 start 30 33 b16_607_Market1501_TargetNeg 2
+Fri Dec 25 02:10:01 2026 validated 30 33 b16_607_Market1501_TargetNeg
+Fri Dec 25 02:10:01 2026 start 31 33 b16_607_Market1501_TargetPos 2
+Fri Dec 25 02:17:30 2026 validated 31 33 b16_607_Market1501_TargetPos
+Fri Dec 25 02:17:30 2026 start 32 33 b16_607_PETA_TargetNeg 2
+Fri Dec 25 02:25:36 2026 validated 32 33 b16_607_PETA_TargetNeg
+Fri Dec 25 02:25:36 2026 start 33 33 b16_607_PETA_TargetPos 2
+Fri Dec 25 02:33:35 2026 validated 33 33 b16_607_PETA_TargetPos
+Fri Dec 25 02:33:35 2026 complete reviewer33 MetaCLIP only (27 runs)

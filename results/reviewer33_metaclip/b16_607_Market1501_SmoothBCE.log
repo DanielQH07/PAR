@@ -1,0 +1,18 @@
+["$HOME/PAR/.venv/bin/python", "-u", "$HOME/PAR-reviewer33/src/train.py", "--train-csv", "$HOME/PAR/ann/train/gt.csv", "--val-csv", "$HOME/PAR/ann/val/gt.csv", "--image-root", "$HOME/PAR/images", "--output-dir", "$HOME/baseline_runs/reviewer33/b16_607_Market1501_SmoothBCE", "--held-out-domain", "Market1501", "--arch", "b16", "--weights", "$HOME/PAR/weights_own/metaclip_b16", "--size", "256", "128", "--llrd", "0.8", "--workers", "2", "--cuda-allocator-gb", "16", "--unfreeze", "12", "--ft-samples", "180000", "--epochs", "3", "--lp-epochs", "1", "--seed", "607", "--audit-selection", "--label-smoothing", "0.1", "--pos-power", "0.0", "--weight-mode", "target", "--pw-scope", "all"]
+device cuda
+ft-samples 180000 -> 2 fine-tuning epochs of 87669 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.308542762863279, "train_seconds": 87.62210131110623, "source_map": 0.5205510444052197, "source_map_domains": {"PA100k": 0.5194295749270654, "PETA": 0.521672513883374}, "mA": 0.6286187036947682, "Inst_F1": 0.7953233230075486, "Challenge_Avg": 0.702185275561521}
+{"epoch": 2, "phase": "ft", "train_loss": 0.26673624931764567, "train_seconds": 104.66584153985605, "source_map": 0.6999680590633164, "source_map_domains": {"PA100k": 0.6881223375910512, "PETA": 0.7118137805355814}, "mA": 0.7326265996104107, "Inst_F1": 0.8685346836756515, "Challenge_Avg": 0.794799437920825}
+{"epoch": 3, "phase": "ft", "train_loss": 0.2475992391216572, "train_seconds": 103.06966715399176, "source_map": 0.7587759148537195, "source_map_domains": {"PA100k": 0.7325701975376768, "PETA": 0.7849816321697622}, "mA": 0.7849948523227988, "Inst_F1": 0.8912709381689261, "Challenge_Avg": 0.8347638639950308}
+---
+fold:             Market1501
+heldout_cc:       0.818338
+heldout_raw:      0.820152
+heldout_robust:   0.818338   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.773441
+inst_f1_cc:       0.868768
+inst_prec_cc:     0.907867
+inst_rec_cc:      0.832897
+pred_pos_img:     7.128
+true_pos_img:     7.744
+fold_seconds:     347

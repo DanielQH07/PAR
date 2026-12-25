@@ -1,0 +1,18 @@
+["$HOME/PAR/.venv/bin/python", "-u", "$HOME/PAR-reviewer33/src/train.py", "--train-csv", "$HOME/PAR/ann/train/gt.csv", "--val-csv", "$HOME/PAR/ann/val/gt.csv", "--image-root", "$HOME/PAR/images", "--output-dir", "$HOME/baseline_runs/reviewer33/b16_605_Market1501_SmoothBCE", "--held-out-domain", "Market1501", "--arch", "b16", "--weights", "$HOME/PAR/weights_own/metaclip_b16", "--size", "256", "128", "--llrd", "0.8", "--workers", "2", "--cuda-allocator-gb", "16", "--unfreeze", "12", "--ft-samples", "180000", "--epochs", "3", "--lp-epochs", "1", "--seed", "605", "--audit-selection", "--label-smoothing", "0.1", "--pos-power", "0.0", "--weight-mode", "target", "--pw-scope", "all"]
+device cuda
+ft-samples 180000 -> 2 fine-tuning epochs of 87669 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.30841508912639604, "train_seconds": 437.5702812129166, "source_map": 0.5223479210198516, "source_map_domains": {"PA100k": 0.5213429872523037, "PETA": 0.5233528547873997}, "mA": 0.631831986662441, "Inst_F1": 0.7940806148863323, "Challenge_Avg": 0.7036975859375828}
+{"epoch": 2, "phase": "ft", "train_loss": 0.26665213624650846, "train_seconds": 209.8105339219328, "source_map": 0.6989682105723721, "source_map_domains": {"PA100k": 0.6852070015649856, "PETA": 0.7127294195797587}, "mA": 0.7344521392585865, "Inst_F1": 0.8694763337616197, "Challenge_Avg": 0.7962753601726322}
+{"epoch": 3, "phase": "ft", "train_loss": 0.24748224859215032, "train_seconds": 150.019192306092, "source_map": 0.7587174587139218, "source_map_domains": {"PA100k": 0.7327052468356108, "PETA": 0.7847296705922329}, "mA": 0.7863689267608547, "Inst_F1": 0.8915918491645353, "Challenge_Avg": 0.8356809091234958}
+---
+fold:             Market1501
+heldout_cc:       0.820055
+heldout_raw:      0.821479
+heldout_robust:   0.820055   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.774821
+inst_f1_cc:       0.870898
+inst_prec_cc:     0.909697
+inst_rec_cc:      0.835274
+pred_pos_img:     7.131
+true_pos_img:     7.744
+fold_seconds:     881

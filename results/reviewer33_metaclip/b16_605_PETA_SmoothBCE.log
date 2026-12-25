@@ -1,0 +1,18 @@
+["$HOME/PAR/.venv/bin/python", "-u", "$HOME/PAR-reviewer33/src/train.py", "--train-csv", "$HOME/PAR/ann/train/gt.csv", "--val-csv", "$HOME/PAR/ann/val/gt.csv", "--image-root", "$HOME/PAR/images", "--output-dir", "$HOME/baseline_runs/reviewer33/b16_605_PETA_SmoothBCE", "--held-out-domain", "PETA", "--arch", "b16", "--weights", "$HOME/PAR/weights_own/metaclip_b16", "--size", "256", "128", "--llrd", "0.8", "--workers", "2", "--cuda-allocator-gb", "16", "--unfreeze", "12", "--ft-samples", "180000", "--epochs", "3", "--lp-epochs", "1", "--seed", "605", "--audit-selection", "--label-smoothing", "0.1", "--pos-power", "0.0", "--weight-mode", "target", "--pw-scope", "all"]
+device cuda
+ft-samples 180000 -> 2 fine-tuning epochs of 89001 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.31039933356449756, "train_seconds": 158.7313988939859, "source_map": 0.5633581565347037, "source_map_domains": {"Market1501": 0.6135597630247626, "PA100k": 0.5131565500446449}, "mA": 0.6640097399694184, "Inst_F1": 0.8212522311659872, "Challenge_Avg": 0.7342617681015371}
+{"epoch": 2, "phase": "ft", "train_loss": 0.2661219447743978, "train_seconds": 118.66694962605834, "source_map": 0.7153098218885108, "source_map_domains": {"Market1501": 0.7419190326712386, "PA100k": 0.6887006111057828}, "mA": 0.7614238590039287, "Inst_F1": 0.8819774337813949, "Challenge_Avg": 0.8171900769398086}
+{"epoch": 3, "phase": "ft", "train_loss": 0.24479495482050256, "train_seconds": 108.67528579384089, "source_map": 0.7448546285228601, "source_map_domains": {"Market1501": 0.7603539391483569, "PA100k": 0.7293553178973633}, "mA": 0.7983397536855301, "Inst_F1": 0.8913269151809733, "Challenge_Avg": 0.8422465759643405}
+---
+fold:             PETA
+heldout_cc:       0.757495
+heldout_raw:      0.759472
+heldout_robust:   0.757495   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.704594
+inst_f1_cc:       0.818984
+inst_prec_cc:     0.869468
+inst_rec_cc:      0.774041
+pred_pos_img:     5.801
+true_pos_img:     6.556
+fold_seconds:     466

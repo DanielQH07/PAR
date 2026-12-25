@@ -1,0 +1,19 @@
+["$HOME/PAR/.venv/bin/python", "-u", "$HOME/PAR-reviewer33/src/train.py", "--train-csv", "$HOME/PAR/ann/train/gt.csv", "--val-csv", "$HOME/PAR/ann/val/gt.csv", "--image-root", "$HOME/PAR/images", "--output-dir", "$HOME/baseline_runs/reviewer33/b16_607_PETA_TargetNeg", "--held-out-domain", "PETA", "--arch", "b16", "--weights", "$HOME/PAR/weights_own/metaclip_b16", "--size", "256", "128", "--llrd", "0.8", "--workers", "2", "--cuda-allocator-gb", "16", "--unfreeze", "12", "--ft-samples", "180000", "--epochs", "3", "--lp-epochs", "1", "--seed", "607", "--audit-selection", "--label-smoothing", "0.1", "--pos-power", "0.75", "--weight-mode", "target", "--pw-scope", "all", "--placement-cell", "TargetNeg"]
+device cuda
+WARNING: tau_eff <= 0 (predicts positive everywhere) for ['Age-Old', 'Hair-Length-Bald', 'UpperBody-Color-Orange', 'UpperBody-Color-Purple', 'LowerBody-Color-Green', 'LowerBody-Color-Orange', 'LowerBody-Color-Pink', 'LowerBody-Color-Purple', 'LowerBody-Color-Red', 'LowerBody-Color-Yellow', 'Accessory-Glasses-Sun']
+ft-samples 180000 -> 2 fine-tuning epochs of 89001 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.7114714110926759, "train_seconds": 85.9798909991514, "source_map": 0.5475678491912681, "source_map_domains": {"Market1501": 0.5984988424268662, "PA100k": 0.49663685595567}, "mA": 0.7303128101057549, "Inst_F1": 0.45045117501079673, "Challenge_Avg": 0.5552309348784614}
+{"epoch": 2, "phase": "ft", "train_loss": 0.6254670212594725, "train_seconds": 113.06644075992517, "source_map": 0.7073879597895476, "source_map_domains": {"Market1501": 0.7371788214301853, "PA100k": 0.6775970981489099}, "mA": 0.7799724062262494, "Inst_F1": 0.49747836685333585, "Challenge_Avg": 0.605540211823158}
+{"epoch": 3, "phase": "ft", "train_loss": 0.5945397808826227, "train_seconds": 112.1224260861054, "source_map": 0.7405830430570075, "source_map_domains": {"Market1501": 0.7620368793796635, "PA100k": 0.7191292067343517}, "mA": 0.796249152588019, "Inst_F1": 0.522463523844136, "Challenge_Avg": 0.6289501492989233}
+---
+fold:             PETA
+heldout_cc:       0.604035
+heldout_raw:      0.529962
+heldout_robust:   0.604035   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.767783
+inst_f1_cc:       0.497855
+inst_prec_cc:     0.352558
+inst_rec_cc:      0.846871
+pred_pos_img:     15.792
+true_pos_img:     6.556
+fold_seconds:     392

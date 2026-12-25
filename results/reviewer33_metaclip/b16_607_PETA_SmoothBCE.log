@@ -1,0 +1,18 @@
+["$HOME/PAR/.venv/bin/python", "-u", "$HOME/PAR-reviewer33/src/train.py", "--train-csv", "$HOME/PAR/ann/train/gt.csv", "--val-csv", "$HOME/PAR/ann/val/gt.csv", "--image-root", "$HOME/PAR/images", "--output-dir", "$HOME/baseline_runs/reviewer33/b16_607_PETA_SmoothBCE", "--held-out-domain", "PETA", "--arch", "b16", "--weights", "$HOME/PAR/weights_own/metaclip_b16", "--size", "256", "128", "--llrd", "0.8", "--workers", "2", "--cuda-allocator-gb", "16", "--unfreeze", "12", "--ft-samples", "180000", "--epochs", "3", "--lp-epochs", "1", "--seed", "607", "--audit-selection", "--label-smoothing", "0.1", "--pos-power", "0.0", "--weight-mode", "target", "--pw-scope", "all"]
+device cuda
+ft-samples 180000 -> 2 fine-tuning epochs of 89001 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.3107540557067171, "train_seconds": 85.92130322707817, "source_map": 0.5635297974274276, "source_map_domains": {"Market1501": 0.6116737270874436, "PA100k": 0.5153858677674115}, "mA": 0.660013718807899, "Inst_F1": 0.8228595924524793, "Challenge_Avg": 0.7324406095312712}
+{"epoch": 2, "phase": "ft", "train_loss": 0.2659602548364255, "train_seconds": 104.47773947007954, "source_map": 0.7144556906174153, "source_map_domains": {"Market1501": 0.7447495177425966, "PA100k": 0.6841618634922341}, "mA": 0.761436079479703, "Inst_F1": 0.8814693511071537, "Challenge_Avg": 0.8169537953836778}
+{"epoch": 3, "phase": "ft", "train_loss": 0.24463146556195595, "train_seconds": 104.12964073009789, "source_map": 0.7434876624731726, "source_map_domains": {"Market1501": 0.7646832660811536, "PA100k": 0.7222920588651915}, "mA": 0.798910607398355, "Inst_F1": 0.8912277582478815, "Challenge_Avg": 0.8425116372766088}
+---
+fold:             PETA
+heldout_cc:       0.756346
+heldout_raw:      0.757470
+heldout_robust:   0.756346   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.703809
+inst_f1_cc:       0.817360
+inst_prec_cc:     0.867682
+inst_rec_cc:      0.772555
+pred_pos_img:     5.803
+true_pos_img:     6.556
+fold_seconds:     374

@@ -1,0 +1,27 @@
+["$HOME/PAR/.venv/bin/python", "-u", "$HOME/PAR-reviewer33/src/train.py", "--train-csv", "$HOME/PAR/ann/train/gt.csv", "--val-csv", "$HOME/PAR/ann/val/gt.csv", "--image-root", "$HOME/PAR/images", "--output-dir", "$HOME/baseline_runs/reviewer33/b16_605_PA100k_TargetNeg", "--held-out-domain", "PA100k", "--arch", "b16", "--weights", "$HOME/PAR/weights_own/metaclip_b16", "--size", "256", "128", "--llrd", "0.8", "--workers", "2", "--cuda-allocator-gb", "16", "--unfreeze", "12", "--ft-samples", "180000", "--epochs", "3", "--lp-epochs", "1", "--seed", "605", "--audit-selection", "--label-smoothing", "0.1", "--pos-power", "0.75", "--weight-mode", "target", "--pw-scope", "all", "--placement-cell", "TargetNeg"]
+device cuda
+WARNING: tau_eff <= 0 (predicts positive everywhere) for ['UpperBody-Color-Orange', 'UpperBody-Color-Pink', 'LowerBody-Color-Green', 'LowerBody-Color-Orange', 'LowerBody-Color-Purple', 'LowerBody-Color-Red', 'LowerBody-Color-Yellow']
+ft-samples 180000 -> 10 fine-tuning epochs of 18668 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.7740462641535756, "train_seconds": 21.960938988951966, "source_map": 0.49879345032136513, "source_map_domains": {"Market1501": 0.5581516915104352, "PETA": 0.43943520913229506}, "mA": 0.7306080970962764, "Inst_F1": 0.48650466758478894, "Challenge_Avg": 0.5818984601614348}
+{"epoch": 2, "phase": "ft", "train_loss": 0.6460583920741, "train_seconds": 23.64885372389108, "source_map": 0.5567328340994532, "source_map_domains": {"Market1501": 0.6179190284135802, "PETA": 0.49554663978532626}, "mA": 0.7501324082361978, "Inst_F1": 0.49725737138596326, "Challenge_Avg": 0.5957899505321325}
+{"epoch": 3, "phase": "ft", "train_loss": 0.599092901981983, "train_seconds": 23.27768084895797, "source_map": 0.6273952204764611, "source_map_domains": {"Market1501": 0.6773289624577405, "PETA": 0.5774614784951817}, "mA": 0.7763295197314244, "Inst_F1": 0.5222707848725296, "Challenge_Avg": 0.622179590093486}
+{"epoch": 4, "phase": "ft", "train_loss": 0.5780169345259257, "train_seconds": 23.029058299027383, "source_map": 0.6816999037475053, "source_map_domains": {"Market1501": 0.7143237341077693, "PETA": 0.6490760733872415}, "mA": 0.7980238507479223, "Inst_F1": 0.5500458032971745, "Challenge_Avg": 0.648922419874566}
+{"epoch": 5, "phase": "ft", "train_loss": 0.5687438489235553, "train_seconds": 22.76015293993987, "source_map": 0.720797295854956, "source_map_domains": {"Market1501": 0.7362435851918945, "PETA": 0.7053510065180174}, "mA": 0.8123941431750508, "Inst_F1": 0.5659581931150437, "Challenge_Avg": 0.6648138849810141}
+{"epoch": 6, "phase": "ft", "train_loss": 0.5588468950229002, "train_seconds": 20.453199189156294, "source_map": 0.7464574032380115, "source_map_domains": {"Market1501": 0.7464254039521565, "PETA": 0.7464894025238664}, "mA": 0.8205921385364877, "Inst_F1": 0.5794728679872496, "Challenge_Avg": 0.6769435821164979}
+{"epoch": 7, "phase": "ft", "train_loss": 0.550895792102486, "train_seconds": 21.8332392629236, "source_map": 0.7619420617461545, "source_map_domains": {"Market1501": 0.7499791120483568, "PETA": 0.7739050114439522}, "mA": 0.8291427709827152, "Inst_F1": 0.5975777209085917, "Challenge_Avg": 0.692182901093988}
+{"epoch": 8, "phase": "ft", "train_loss": 0.5470357115326059, "train_seconds": 21.468318379018456, "source_map": 0.7685761007664331, "source_map_domains": {"Market1501": 0.7493838020070307, "PETA": 0.7877683995258355}, "mA": 0.8345737230429207, "Inst_F1": 0.6106558707184976, "Challenge_Avg": 0.7028324159354491}
+{"epoch": 9, "phase": "ft", "train_loss": 0.5442661751586547, "train_seconds": 22.1992270341143, "source_map": 0.7730825245876478, "source_map_domains": {"Market1501": 0.7468993560161827, "PETA": 0.799265693159113}, "mA": 0.8373251358370655, "Inst_F1": 0.6193919822848257, "Challenge_Avg": 0.7095622993177366}
+{"epoch": 10, "phase": "ft", "train_loss": 0.5417834284788964, "train_seconds": 21.7950487639755, "source_map": 0.7732565643837519, "source_map_domains": {"Market1501": 0.7435644659269746, "PETA": 0.8029486628405291}, "mA": 0.838600293120604, "Inst_F1": 0.6246786399939868, "Challenge_Avg": 0.713481129816514}
+{"epoch": 11, "phase": "ft", "train_loss": 0.5426298027595704, "train_seconds": 21.728731809183955, "source_map": 0.7734510734995882, "source_map_domains": {"Market1501": 0.7402471562345796, "PETA": 0.8066549907645968}, "mA": 0.8389254716969679, "Inst_F1": 0.6276636174618646, "Challenge_Avg": 0.7155286412394551}
+---
+fold:             PA100k
+heldout_cc:       0.650028
+heldout_raw:      0.602813
+heldout_robust:   0.671682   (attributes with <20 source positives dropped: 1)
+mA_cc:            0.790186
+inst_f1_cc:       0.552099
+inst_prec_cc:     0.403051
+inst_rec_cc:      0.876072
+pred_pos_img:     14.388
+true_pos_img:     6.567
+fold_seconds:     537

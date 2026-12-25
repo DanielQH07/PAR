@@ -1,0 +1,18 @@
+["$HOME/PAR/.venv/bin/python", "-u", "$HOME/PAR-reviewer33/src/train.py", "--train-csv", "$HOME/PAR/ann/train/gt.csv", "--val-csv", "$HOME/PAR/ann/val/gt.csv", "--image-root", "$HOME/PAR/images", "--output-dir", "$HOME/baseline_runs/reviewer33/b16_606_Market1501_SmoothBCE", "--held-out-domain", "Market1501", "--arch", "b16", "--weights", "$HOME/PAR/weights_own/metaclip_b16", "--size", "256", "128", "--llrd", "0.8", "--workers", "2", "--cuda-allocator-gb", "16", "--unfreeze", "12", "--ft-samples", "180000", "--epochs", "3", "--lp-epochs", "1", "--seed", "606", "--audit-selection", "--label-smoothing", "0.1", "--pos-power", "0.0", "--weight-mode", "target", "--pw-scope", "all"]
+device cuda
+ft-samples 180000 -> 2 fine-tuning epochs of 87669 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.30861582078578437, "train_seconds": 93.84379243804142, "source_map": 0.5171842184662598, "source_map_domains": {"PA100k": 0.5226352311342295, "PETA": 0.5117332057982903}, "mA": 0.6323318384453775, "Inst_F1": 0.7948298842856099, "Challenge_Avg": 0.7043114859128945}
+{"epoch": 2, "phase": "ft", "train_loss": 0.26706094221314697, "train_seconds": 108.0648960780818, "source_map": 0.699714340794565, "source_map_domains": {"PA100k": 0.6882653627260309, "PETA": 0.7111633188630991}, "mA": 0.7346555363728384, "Inst_F1": 0.8690471568422821, "Challenge_Avg": 0.7962131336398497}
+{"epoch": 3, "phase": "ft", "train_loss": 0.24739681880912961, "train_seconds": 104.2215495640412, "source_map": 0.7617071058841443, "source_map_domains": {"PA100k": 0.7359779276082465, "PETA": 0.7874362841600419}, "mA": 0.7864760131666475, "Inst_F1": 0.8915488384045496, "Challenge_Avg": 0.8357227027113134}
+---
+fold:             Market1501
+heldout_cc:       0.820993
+heldout_raw:      0.823049
+heldout_robust:   0.820993   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.775938
+inst_f1_cc:       0.871603
+inst_prec_cc:     0.909110
+inst_rec_cc:      0.837069
+pred_pos_img:     7.155
+true_pos_img:     7.744
+fold_seconds:     358

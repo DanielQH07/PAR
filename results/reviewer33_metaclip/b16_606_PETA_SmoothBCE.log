@@ -1,0 +1,18 @@
+["$HOME/PAR/.venv/bin/python", "-u", "$HOME/PAR-reviewer33/src/train.py", "--train-csv", "$HOME/PAR/ann/train/gt.csv", "--val-csv", "$HOME/PAR/ann/val/gt.csv", "--image-root", "$HOME/PAR/images", "--output-dir", "$HOME/baseline_runs/reviewer33/b16_606_PETA_SmoothBCE", "--held-out-domain", "PETA", "--arch", "b16", "--weights", "$HOME/PAR/weights_own/metaclip_b16", "--size", "256", "128", "--llrd", "0.8", "--workers", "2", "--cuda-allocator-gb", "16", "--unfreeze", "12", "--ft-samples", "180000", "--epochs", "3", "--lp-epochs", "1", "--seed", "606", "--audit-selection", "--label-smoothing", "0.1", "--pos-power", "0.0", "--weight-mode", "target", "--pw-scope", "all"]
+device cuda
+ft-samples 180000 -> 2 fine-tuning epochs of 89001 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.3107472868703252, "train_seconds": 90.18486193101853, "source_map": 0.5637560903279755, "source_map_domains": {"Market1501": 0.613455167057637, "PA100k": 0.5140570135983139}, "mA": 0.6600935010425883, "Inst_F1": 0.8235568629055585, "Challenge_Avg": 0.7327714122808235}
+{"epoch": 2, "phase": "ft", "train_loss": 0.26627099530087955, "train_seconds": 107.52276020799764, "source_map": 0.7145868235981111, "source_map_domains": {"Market1501": 0.7431254178315277, "PA100k": 0.6860482293646945}, "mA": 0.7606637632337654, "Inst_F1": 0.8818782361830366, "Challenge_Avg": 0.8166998789910574}
+{"epoch": 3, "phase": "ft", "train_loss": 0.24458646407659104, "train_seconds": 109.4344503020402, "source_map": 0.7463342446272967, "source_map_domains": {"Market1501": 0.7612707178017354, "PA100k": 0.7313977714528581}, "mA": 0.8000736363279385, "Inst_F1": 0.8915265332779622, "Challenge_Avg": 0.843300475258568}
+---
+fold:             PETA
+heldout_cc:       0.756995
+heldout_raw:      0.759063
+heldout_robust:   0.756995   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.704065
+inst_f1_cc:       0.818530
+inst_prec_cc:     0.868074
+inst_rec_cc:      0.774336
+pred_pos_img:     5.817
+true_pos_img:     6.556
+fold_seconds:     387

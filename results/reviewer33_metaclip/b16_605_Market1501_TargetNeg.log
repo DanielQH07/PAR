@@ -1,0 +1,19 @@
+["$HOME/PAR/.venv/bin/python", "-u", "$HOME/PAR-reviewer33/src/train.py", "--train-csv", "$HOME/PAR/ann/train/gt.csv", "--val-csv", "$HOME/PAR/ann/val/gt.csv", "--image-root", "$HOME/PAR/images", "--output-dir", "$HOME/baseline_runs/reviewer33/b16_605_Market1501_TargetNeg", "--held-out-domain", "Market1501", "--arch", "b16", "--weights", "$HOME/PAR/weights_own/metaclip_b16", "--size", "256", "128", "--llrd", "0.8", "--workers", "2", "--cuda-allocator-gb", "16", "--unfreeze", "12", "--ft-samples", "180000", "--epochs", "3", "--lp-epochs", "1", "--seed", "605", "--audit-selection", "--label-smoothing", "0.1", "--pos-power", "0.75", "--weight-mode", "target", "--pw-scope", "all", "--placement-cell", "TargetNeg"]
+device cuda
+WARNING: tau_eff <= 0 (predicts positive everywhere) for ['Age-Old', 'Hair-Length-Bald', 'UpperBody-Color-Green', 'UpperBody-Color-Orange', 'UpperBody-Color-Purple', 'UpperBody-Color-Yellow', 'LowerBody-Color-Green', 'LowerBody-Color-Orange', 'LowerBody-Color-Pink', 'LowerBody-Color-Purple', 'LowerBody-Color-Red', 'LowerBody-Color-Yellow', 'Accessory-Glasses-Sun']
+ft-samples 180000 -> 2 fine-tuning epochs of 87669 images
+{"epoch": 1, "phase": "lp", "train_loss": 0.7120087879517376, "train_seconds": 230.20118878409266, "source_map": 0.49969226870230693, "source_map_domains": {"PA100k": 0.5048910112768594, "PETA": 0.49449352612775443}, "mA": 0.7088280615748973, "Inst_F1": 0.37894749047501397, "Challenge_Avg": 0.493867638845755}
+{"epoch": 2, "phase": "ft", "train_loss": 0.6294962123330272, "train_seconds": 196.98445532494225, "source_map": 0.686573136414077, "source_map_domains": {"PA100k": 0.6796766723948855, "PETA": 0.6934696004332686}, "mA": 0.7496783033966452, "Inst_F1": 0.4207281369282936, "Challenge_Avg": 0.5389657652349273}
+{"epoch": 3, "phase": "ft", "train_loss": 0.6015733840084145, "train_seconds": 159.42928581801243, "source_map": 0.751157620663901, "source_map_domains": {"PA100k": 0.7236954000109064, "PETA": 0.7786198413168958}, "mA": 0.7686414419921686, "Inst_F1": 0.4423265873066219, "Challenge_Avg": 0.561493432775372}
+---
+fold:             Market1501
+heldout_cc:       0.735149
+heldout_raw:      0.645447
+heldout_robust:   0.735149   (attributes with <20 source positives dropped: 0)
+mA_cc:            0.833288
+inst_f1_cc:       0.657691
+inst_prec_cc:     0.516965
+inst_rec_cc:      0.903690
+pred_pos_img:     17.789
+true_pos_img:     7.744
+fold_seconds:     637
