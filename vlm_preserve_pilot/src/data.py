@@ -21,7 +21,7 @@ FOLDS = ["PA100k", "Market1501", "PETA"]
 
 
 def output(coco):
-    return ROOT / "results" / ("server2_coco" if coco else "server1_upar")
+    return ROOT / "results" / ("server1_coco" if coco else "server1_upar")
 
 
 class CocoImages:

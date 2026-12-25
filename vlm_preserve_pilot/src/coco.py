@@ -1,6 +1,7 @@
 """Optional source-only E8 reconstruction for servers with logits but no weights."""
 
 import functools
+import time
 from data import *
 from clip_vit import CLIPVision
 from heads import loss_fn
@@ -36,6 +37,7 @@ def train_bce(d):
         opt, [1e-5, 0.001], total_steps=2 * steps, pct_start=0.05
     )
     loss = loss_fn(d, "BCE")
+    started = time.monotonic()
     for epoch in range(2):
         idx = np.random.permutation(len(d.y))[: steps * 64]
         loader = torch.utils.data.DataLoader(
@@ -54,7 +56,11 @@ def train_bce(d):
             opt.step()
             sch.step()
             if k % 100 == 0:
-                print("BCE", epoch, k, l.item())
+                print(
+                    f"BCE epoch {epoch+1}/2 step {k+1}/{steps} loss {l.item():.4f} "
+                    f"elapsed {time.monotonic()-started:.1f}s "
+                    f"peak reserved {torch.cuda.max_memory_reserved()/2**30:.2f} GiB"
+                )
     path = d.cache / "BCE_s605.pt"
     torch.save(
         dict(vision=encoder.cpu().state_dict(), head=head.cpu().state_dict()),
@@ -67,9 +73,14 @@ def train_bce(d):
 def text(d):
     from transformers import CLIPModel, CLIPTokenizer
 
-    tokenizer = CLIPTokenizer.from_pretrained(
-        os.getenv("CLIP_TOKENIZER", "openai/clip-vit-base-patch16")
-    )
+    tokenizer_path = os.getenv("CLIP_TOKENIZER", "openai/clip-vit-base-patch16")
+    local = Path(tokenizer_path)
+    if (local / "vocab.json").is_file() and (local / "merges.txt").is_file():
+        tokenizer = CLIPTokenizer(
+            vocab=str(local / "vocab.json"), merges=str(local / "merges.txt")
+        )
+    else:
+        tokenizer = CLIPTokenizer.from_pretrained(tokenizer_path)
     model = CLIPModel.from_pretrained(PT, local_files_only=True).eval()
     prompts = [
         t.format(n)

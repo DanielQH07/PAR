@@ -158,19 +158,26 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("task", choices=["upar", "coco"])
     parser.add_argument("--rebuild-bce", action="store_true")
+    parser.add_argument("--gpu-memory-gib", type=float, help="CUDA allocator budget in GiB")
     args = parser.parse_args()
+    if args.gpu_memory_gib is not None and args.gpu_memory_gib <= 0:
+        parser.error("--gpu-memory-gib must be positive")
     coco = args.task == "coco"
     torch.backends.cuda.matmul.allow_tf32 = True
-    torch.cuda.set_per_process_memory_fraction(0.85 if coco else 0.29)
+    fraction = 0.85 if coco else 0.29
+    if args.gpu_memory_gib is not None:
+        total_memory = torch.cuda.get_device_properties(0).total_memory
+        fraction = min(1.0, args.gpu_memory_gib * 2**30 / total_memory)
+    torch.cuda.set_per_process_memory_fraction(fraction)
     if coco:
         from coco import train_bce, text
 
         d = Data("COCO")
+        contrast = text(d)
         if not d.checkpoint("BCE").exists():
             if not args.rebuild_bce or "COCO_BCE" in os.environ:
                 raise FileNotFoundError(d.checkpoint("BCE"))
             train_bce(d)
-        contrast = text(d)
         for tag in ["BCE", "C7"]:
             if d.checkpoint(tag).exists():
                 run(d, tag, contrast)

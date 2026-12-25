@@ -1,36 +1,29 @@
-# VLM semantic preservation · 48-hour pilot
+# VLM semantic preservation · Server 1 execution
 
 Does fine-tuning MetaCLIP-B/16 on imbalanced multi-label data erode image–text alignment more for rare classes? Measure the loss separately from the benefit of preserving the original representation. Endpoints alone cannot establish a faster rate over time. One seed (605), public validation, exploratory evidence only.
 
-## Server 2 · MS-COCO 2017 · Exp 4
+## Server 1 · MS-COCO 2017 · Exp 4
 
-If COCO is missing, run `bash download_coco.sh /data/coco` from this directory. The script downloads the three official COCO archives via HTTPS from the COCO S3 bucket, resumes interrupted downloads, checks SHA-256 against the archives from Server 1, and verifies image filenames and category IDs against the annotations. Allow about 40 GB for the archives and extracted data, plus space for checkpoints and feature caches. No Hugging Face token is required for COCO.
+Run Exp 4 on Server 1. It already has 118,287 train images, 5,000 validation images, both instance annotations and the MetaCLIP-B/16 pretrained weights. Server 2 lacks disk space for COCO. The download script remains available for setup on a future machine. UPAR Exp 1–3 are complete and published in commit `33f33fc`.
 
-From the repository root on a CUDA BF16 machine with PyTorch, Python 3.11+, numpy, pandas, scipy, scikit-learn, matplotlib, Pillow, easydict, transformers and ftfy installed, run
+Use Server 1's existing Python environment. Run the following from the workspace.
 
 ```bash
-git fetch origin vlm
-git switch vlm
-cd vlm_preserve_pilot
+cd /home/mentoranhminh/Desktop/PAR/vlm/vlm_preserve_pilot
+source /home/mentoranhminh/Desktop/PAR/PAR/.venv/bin/activate
 export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
-export COCO_ROOT=/data/coco
-export METACLIP=/weights/metaclip_b16
-# Optional offline tokenizer directory, otherwise openai/clip-vit-base-patch16
-# export CLIP_TOKENIZER=/weights/clip-tokenizer
-# Optional existing checkpoint paths. Leave BCE unset to rebuild from scratch.
-# export COCO_BCE=/weights/BCE_s605.pt
-# export COCO_C7=/weights/C7_s605.pt
+export COCO_ROOT=/home/mentoranhminh/Desktop/PAR/data_coco
+export METACLIP=/home/mentoranhminh/Desktop/PAR/PAR/weights_own/metaclip_b16
+export CLIP_TOKENIZER=/home/mentoranhminh/Desktop/PAR/tta_pilot/phase3
 set -eo pipefail
-python -u src/run.py coco --rebuild-bce 2>&1 | tee results/server2_coco/run.log
-python -u src/score.py coco
-git add results/server2_coco
-git diff --cached --stat
-git commit -m 'results(vlm): COCO seed 605' -- results/server2_coco
-git pull --rebase origin vlm
-git push origin HEAD:vlm
+python -u src/run.py coco --rebuild-bce --gpu-memory-gib 11 2>&1 | tee -a results/server1_coco/run.log
+python -u src/score.py coco 2>&1 | tee -a results/server1_coco/run.log
+python src/merge.py
 ```
 
-COCO_ROOT contains train2017/*.jpg, val2017/*.jpg and annotations/instances_{train2017,val2017}.json. METACLIP contains config.json and pytorch_model.bin from the Hugging Face MetaCLIP B/16 full CLIP model (facebook/metaclip-b16-fullcc2.5b, verify against the original local weights before comparison). Supply ONLY a checkpoint from the split below. torch.save dictionary keys are vision (repo src/clip_vit.CLIPVision at 224 square, state_dict) and head (torch.nn.Linear(768,80), state_dict). External checkpoint paths must exist if set. NPZ logits cannot reconstruct the encoder. If missing, --rebuild-bce fits a local BCE checkpoint in results/server2_coco/caches/COCO. No automatic C7 reconstruction. Only commit Server 2 results. Keep the entire cache local and start with an empty cache if changing inputs.
+Run BCE seed 605 first. Historical runs retain logits only, so rebuild the encoder and head with the original settings below. Train 3,326 steps across two epochs. The log provides elapsed time and peak CUDA allocator reservation every 100 steps. Use the first 100 steps to estimate remaining training time. The five interpolations and the pretrained pass add 739,722 image forwards, followed by head fitting, scoring and bootstrap. Estimate the extraction time from the first full pass. Budget about 3 GB for float32 feature caches plus the checkpoint and outputs. On the shared A5000 the PyTorch CUDA allocator is limited to 11 GiB. Concurrent workloads affect runtime and free VRAM.
+
+The checkpoint is atomically saved under `results/server1_coco/caches/COCO/BCE_s605.pt`. Rerunning reuses it and the completed feature caches. Remove or relocate stale caches before changing inputs. Optional `COCO_BCE` and `COCO_C7` must point to compatible checkpoints from the same split with keys `vision` (repo CLIPVision state dict) and `head` (Linear 768×80 state dict). This run uses BCE. Publish only compact artifacts from `results/server1_coco/` to `vlm` after checking the scores, paired intervals and figures. Weights, logits, logs and caches stay local.
 
 Sort category IDs and image IDs ascending. Mark presence for every instance including crowd. First floor(N/10) rows of NumPy default_rng(2027) permutation of 118287 train2017 images are source-val. Fit on the other 106459. Evaluate once on all 5000 val2017 images after sealing predictions. Rebuild follows E8 with 224 bicubic short-side resize and center crop, CLIP normalization, train flips, two epochs, batch 64, AdamW decay .05, OneCycle 5% warmup, peak backbone/head LR 1e-5/1e-3. Historical BCE ~85.40 mAP is context only. Report actual reproduction even if different.
 
@@ -59,6 +52,6 @@ All scores in percentage points. AP is non-interpolated sklearn AP on logits, ma
 
 Paired bootstrap 500 draws within each fold resampling registry groups (COCO images), same draws for each predictor, fixed query sets, zero AP on draws missing positives. Report 2.5/97.5 percentiles of paired AP differences for all, common and rare against raw source (ZS against PT). Average paired draws for UPAR mean. Intervals condition on this seed, domains and selected models.
 
-## Decision after both pushes
+## Decision after UPAR and COCO scoring
 
-Run python src/merge.py. Primary contrast fixed before scoring is Gated-C7 vs C7 Source on UPAR and Gated-BCE vs BCE Source on COCO. Other rows diagnostic. STRONG GO requires ≥+1.5 UPAR mean Rare AP and positive on every domain including PETA, plus positive COCO Rare-20 AP and mAP. MODERATE GO requires +0.8 through +1.5 and both COCO gains. NO-GO if UPAR ≤+0.78 or either COCO gain ≤0. Uncovered cases are inconclusive. No final decision until both tasks are complete.
+Run python src/merge.py. Primary contrast fixed before scoring is Gated-C7 vs C7 Source on UPAR and Gated-BCE vs BCE Source on COCO. Other rows diagnostic. STRONG GO requires ≥+1.5 UPAR mean Rare AP and positive on every domain including PETA, plus positive COCO Rare-20 AP and mAP. MODERATE GO requires +0.8 through +1.5 and both COCO gains. NO-GO if UPAR ≤+0.78 or either COCO gain ≤0. Uncovered cases are inconclusive. UPAR alone already misses the preset floor (+0.21 versus +0.78). Exp 4 records whether the effects replicate on COCO under the fixed protocol.

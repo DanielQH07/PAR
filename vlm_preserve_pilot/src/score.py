@@ -198,7 +198,7 @@ def score(coco):
 
 
 def report(out, tags, df, audit, coco):
-    label = "SERVER2_COCO" if coco else "SERVER1_UPAR"
+    label = "SERVER1_COCO" if coco else "SERVER1_UPAR"
     domain = "COCO" if coco else "Mean"
     lines = [
         "# " + label,

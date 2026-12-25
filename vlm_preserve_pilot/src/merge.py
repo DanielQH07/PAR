@@ -13,7 +13,7 @@ def gain(folder, tag):
 
 
 u = gain("server1_upar", "C7")
-c = gain("server2_coco", "BCE")
+c = gain("server1_coco", "BCE")
 print(u, c)
 v = u.loc["Mean", "RareAP"]
 if v <= 0.78 or not (c.loc["COCO"] > 0).all():
